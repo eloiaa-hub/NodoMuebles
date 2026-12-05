@@ -1,0 +1,142 @@
+// Pruebas de Muebles por Nodos: NODE_PATH=$(npm root -g) node herramientas_desarrollo/pruebas/probar.js [filtro]
+const { chromium } = require('playwright');
+const path = require('path'), fs = require('fs'), os = require('os'), { execSync } = require('child_process');
+const RAIZ = path.resolve(__dirname, '../..'), URL_ = 'file://' + path.join(RAIZ, 'Muebles_Nodos.html');
+const pruebas = [], prueba = (n, f) => pruebas.push({ n, f }), cierto = (c, m) => { if (!c) throw new Error(m); };
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mnodos-'));
+
+async function abrir(ctx, ejemplo) {
+  const p = await ctx.newPage(); p._err = [];
+  p.on('pageerror', e => p._err.push(e.message)); p.on('console', m => { if (m.type() === 'error') p._err.push(m.text()); });
+  await p.addInitScript(() => { try { localStorage.clear(); } catch (e) { } });
+  await p.goto(URL_); await p.waitForFunction(() => window.__app);
+  if (ejemplo) { await p.evaluate(k => __app.cargarEjemplo(k), ejemplo); await p.waitForTimeout(300); }
+  return p;
+}
+async function bajar(p, fn) { const [d] = await Promise.all([p.waitForEvent('download'), fn()]); const f = path.join(TMP, d.suggestedFilename()); await d.saveAs(f); return f; }
+const errores = p => p.evaluate(() => Object.entries(__app.RES()).filter(([, r]) => r.est === 'error' || r.est === 'vacio').map(([k, r]) => __app.nodoPorId(k).tipo + ': ' + r.msg.join(' ')));
+
+prueba('ejemplos: todos se calculan, tienen piezas, plano y despiece', async ctx => {
+  const p = await abrir(ctx);
+  for (const k of await p.evaluate(() => __app.EJEMPLOS.map(e => e.clave))) {
+    await p.evaluate(k => __app.cargarEjemplo(k), k); await p.waitForTimeout(150);
+    const e = await errores(p); cierto(!e.length, k + ': ' + e.join(' | '));
+    const r = await p.evaluate(() => ({ n: __app.MODELO().length, pl: __app.generarPlano().ents.length, d: __app.despiece().filas.length }));
+    cierto(r.n > 5 && r.pl > 50 && r.d > 2, k + ': ' + JSON.stringify(r));
+  }
+  cierto(!p._err.length, p._err.join(' | '));
+});
+prueba('estantería: medidas de las piezas', async ctx => {
+  const p = await abrir(ctx, 'estanteria');
+  const r = await p.evaluate(() => { const M = __app.MODELO(), b = M.filter(x => x.rol === 'balda'), l = M.find(x => x.nombre === 'Lateral izquierdo'), t = M.find(x => x.rol === 'trasera');
+    return { nb: b.length, bw: b[0].w, lh: l.h, ly: l.y, tz: t.d, gaps: b.map(x => Math.round(x.y)) }; });
+  cierto(r.nb === 4 && r.bw === 762 - 2 && r.lh === 1800 && r.ly === 70 && r.tz === 4, JSON.stringify(r));
+  const h = (1800 - 2 * 19 - 4 * 19) / 5; // cinco huecos iguales
+  cierto(Math.abs(r.gaps[0] - (70 + 19 + h)) < 1, 'reparto de baldas: ' + r.gaps);
+});
+prueba('ratón: buscador con doble clic, conectar arrastrando y deshacer', async ctx => {
+  const p = await abrir(ctx);
+  await p.evaluate(() => { const g = __app.G(); g.nodos = []; g.cables = []; g.vista = { x: 0, y: 0, z: 1 }; __app.todoCambiado(); });
+  const L = await p.$('#lienzo'), r = await L.boundingBox();
+  // doble clic → buscador → «caja»
+  await p.mouse.dblclick(r.x + 300, r.y + 150); await p.waitForSelector('#buscador input');
+  await p.keyboard.type('caja'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+  // un número escrito en el buscador da un deslizador
+  await p.mouse.dblclick(r.x + 60, r.y + 400); await p.keyboard.type('1200'); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+  const tipos = await p.evaluate(() => __app.G().nodos.map(n => n.tipo + (n.v.valor ? ':' + n.v.valor : '')));
+  cierto(tipos.join() === 'caja,deslizador:1200', 'nodos: ' + tipos);
+  // arrastrar del deslizador a «Ancho» de la caja
+  const s = await (await p.$('.tipo-deslizador .enchufe[data-lado="s"]')).boundingBox(), e = await (await p.$('.tipo-caja .enchufe[data-k="ancho"]')).boundingBox();
+  await p.mouse.move(s.x + s.width / 2, s.y + s.height / 2); await p.mouse.down(); await p.mouse.move(e.x + 2, e.y + 2, { steps: 8 }); await p.mouse.move(e.x + e.width / 2, e.y + e.height / 2); await p.mouse.up();
+  const w = await p.evaluate(() => { const M = __app.MODELO(); return Math.max(...M.map(x => x.x + x.w)); });
+  cierto(w === 1200 && (await p.evaluate(() => __app.G().cables.length)) === 1, 'el cable no cambia el ancho: ' + w);
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(100);
+  cierto((await p.evaluate(() => __app.G().cables.length)) === 0, 'deshacer no quita el cable');
+  await p.keyboard.press('Control+y'); await p.waitForTimeout(100);
+  cierto((await p.evaluate(() => __app.G().cables.length)) === 1, 'rehacer no vuelve a poner el cable');
+  // un cable incompatible no se crea (número → hueco)
+  const ok = await p.evaluate(() => { const g = __app.G(), d = g.nodos.find(n => n.tipo === 'deslizador'), b = __app.agregarNodo('baldas', 600, 100); return __app.conectar(d.id, 'v', b.id, 'hueco'); });
+  cierto(ok === false, 'deja conectar un número a un hueco');
+  // borrar con Supr
+  await p.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+  await p.click('.tipo-baldas .cab'); await p.keyboard.press('Delete'); await p.waitForTimeout(100);
+  cierto(!(await p.evaluate(() => __app.G().nodos.some(n => n.tipo === 'baldas'))), 'Supr no borra el nodo');
+  cierto(!p._err.length, p._err.join(' | '));
+});
+prueba('deslizador y entradas: el mueble se recalcula; errores en el nodo', async ctx => {
+  const p = await abrir(ctx, 'estanteria');
+  await p.evaluate(() => { const n = __app.G().nodos.find(n => n.tipo === 'deslizador' && n.nom === 'Ancho'); const r = document.querySelector(`.nodo[data-id="${n.id}"] .desl input`); r.value = 1000; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  cierto(await p.evaluate(() => Math.max(...__app.MODELO().map(x => x.x + x.w)) === 1000), 'el deslizador no cambia el ancho');
+  // demasiadas baldas → error en el nodo y sin piezas de baldas
+  await p.evaluate(() => { const n = __app.G().nodos.find(n => n.nom === 'Baldas'); n.v.max = 200; n.v.valor = 150; __app.todoCambiado(); });
+  const e = await p.evaluate(() => { const b = __app.G().nodos.find(n => n.tipo === 'baldas'); return __app.RES()[b.id]; });
+  cierto(e.est === 'error' && /No caben/.test(e.msg[0]), 'sin error: ' + JSON.stringify(e.msg));
+  cierto(await p.$('.tipo-baldas.est-error'), 'el nodo no se marca en rojo');
+});
+prueba('listas: elemento, serie y mover; una caja por cada número', async ctx => {
+  const p = await abrir(ctx, 'cocina');
+  const n = await p.evaluate(() => __app.MODELO().filter(x => x.rol === 'lateral').length);
+  cierto(n === 6, 'laterales: ' + n);
+  const ap = await p.evaluate(k => { __app.cargarEjemplo('aparador'); return __app.MODELO().filter(x => x.rol === 'frente').length + ',' + __app.MODELO().filter(x => x.rol === 'puerta').length; });
+  cierto(ap === '3,2', 'aparador: ' + ap);
+  const lib = await p.evaluate(() => { __app.cargarEjemplo('libreria'); return __app.MODELO().filter(x => x.rol === 'balda').length; });
+  cierto(lib === 8, 'librería: baldas ' + lib);
+});
+prueba('guardar y abrir: el mismo mueble', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));
+  const f = await bajar(p, () => p.click('#bGuardar'));
+  await p.evaluate(() => __app.cargarEjemplo('estanteria'));
+  await p.setInputFiles('#fAbrir', f); await p.waitForTimeout(300);
+  const despues = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));
+  cierto(antes === despues, 'el mueble abierto no es igual');
+});
+prueba('exportar: OBJ, OBJ+MTL (zip), STL, DXF, PDF, CSV y SVG válidos', async ctx => {
+  const p = await abrir(ctx, 'comoda');
+  const n = await p.evaluate(() => __app.MODELO().length), ncil = await p.evaluate(() => __app.MODELO().filter(x => x.forma === 'cil').length);
+  const obj = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('obj'))), 'utf8');
+  cierto((obj.match(/^o /gm) || []).length === n, 'OBJ: objetos ' + (obj.match(/^o /gm) || []).length + ' de ' + n);
+  const nf = (obj.match(/^f /gm) || []).length; cierto(nf >= (n - ncil) * 12, 'OBJ: caras ' + nf);
+  const z = await bajar(p, () => p.evaluate(() => __app.exportar('objzip')));
+  const lz = execSync(`python3 -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print(z.testzip(),sorted(z.namelist()))" "${z}"`).toString();
+  cierto(/None .*\.mtl.*\.obj/.test(lz), 'ZIP: ' + lz);
+  const stl = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('stl'))));
+  cierto(stl.length === 84 + 50 * stl.readUInt32LE(80) && stl.readUInt32LE(80) === nf, 'STL: tamaño ' + stl.length + ' triángulos ' + stl.readUInt32LE(80));
+  const dxf = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('dxf'))), 'latin1');
+  cierto(/\r\nEOF\r\n$/.test(dxf) && (dxf.match(/\r\nLINE\r\n/g) || []).length > 80 && dxf.includes('Cómoda'), 'DXF del plano');
+  const dxp = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('dxfpiezas'))), 'latin1');
+  cierto(/\r\nEOF\r\n$/.test(dxp) && dxp.includes('NOGAL_19'), 'DXF de piezas');
+  const pdf = await bajar(p, () => p.evaluate(() => __app.exportar('pdf')));
+  const pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await (await pdfjs).getDocument({ data: new Uint8Array(fs.readFileSync(pdf)) }).promise;
+  cierto(doc.numPages === 2, 'PDF: páginas ' + doc.numPages);
+  const t1 = (await (await doc.getPage(1)).getTextContent()).items.map(i => i.str).join(' '), t2 = (await (await doc.getPage(2)).getTextContent()).items.map(i => i.str).join(' ');
+  cierto(/ALZADO/.test(t1) && /Cómoda/.test(t1) && /DESPIECE/.test(t2) && /Frente de cajón/.test(t2), 'PDF: textos');
+  const csv = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('csv'))), 'utf8');
+  cierto(csv.split('\n').length > 8 && csv.includes('Frente de cajón'), 'CSV');
+  const svg = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('svg'))), 'utf8');
+  cierto(svg.startsWith('<svg') && svg.includes('PERFIL IZQUIERDO'), 'SVG');
+  cierto(!p._err.length, p._err.join(' | '));
+});
+prueba('vista 3D: modos, abrir puertas y clic en una pieza selecciona su nodo', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  for (const m of ['transp', 'aristas', 'realista', 'solido']) { await p.click(`#modos3d [data-m="${m}"]`); await p.waitForTimeout(200); }
+  await p.evaluate(() => __app.setApertura(1));
+  await p.click('[data-cam="frente"]'); await p.waitForTimeout(200);
+  const c = await (await p.$('#c3d')).boundingBox();
+  await p.mouse.click(c.x + c.width * .3, c.y + c.height * .5); await p.waitForTimeout(150);
+  const sel = await p.evaluate(() => [...document.querySelectorAll('.nodo.sel')].map(e => __app.nodoPorId(e.dataset.id).tipo));
+  cierto(sel.length === 1, 'selección: ' + sel);
+  cierto(!p._err.length, p._err.join(' | '));
+});
+
+(async () => {
+  const filtro = process.argv[2], b = await chromium.launch(), t0 = Date.now(); let bien = 0, mal = 0;
+  for (const t of pruebas) {
+    if (filtro && !t.n.includes(filtro)) continue;
+    const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, acceptDownloads: true });
+    try { await t.f(ctx); bien++; console.log('✔ ' + t.n); } catch (e) { mal++; console.log('✘ ' + t.n + '\n   ' + e.message.split('\n')[0]); }
+    await ctx.close();
+  }
+  await b.close(); console.log(`\n${bien} bien, ${mal} mal (${Math.round((Date.now() - t0) / 1000)} s)`); process.exit(mal ? 1 : 0);
+})();

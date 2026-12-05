@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muebles por Nodos</title>
+<link rel="stylesheet" href="assets/css/estilo.css">
+<script>try{const t=localStorage.getItem('mueblesNodos.tema');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="logo">⬡</span><b>Muebles por Nodos</b><span class="vers" id="version" title="Versión del programa"></span><span class="autor">— Por Eloi A.A. · versión de prueba</span></div>
+  <input id="nombre" class="nombreProy" spellcheck="false" title="Nombre del mueble (sale en el plano y en los archivos)">
+  <div class="grupo">
+    <button id="bNuevo" title="Empezar un diseño nuevo">🗋 Nuevo</button>
+    <button id="bAbrir" title="Abrir un diseño (.muebles.json) · Ctrl+O">📂 Abrir</button>
+    <button id="bGuardar" title="Guardar el diseño con sus nodos (.muebles.json) · Ctrl+S">💾 Guardar</button>
+    <button id="bEjemplos" title="Muebles de ejemplo hechos con nodos">🪑 Ejemplos</button>
+    <span class="sep"></span>
+    <button id="bDeshacer" title="Deshacer · Ctrl+Z">↶</button><button id="bRehacer" title="Rehacer · Ctrl+Y">↷</button>
+    <span class="sep"></span>
+    <button id="bExportar" title="OBJ, STL, DXF, PDF, CSV…">⇩ Exportar ▾</button>
+    <button id="bFoto" class="primario" title="Render fotorrealista (trazado de rayos)">📷 Render</button>
+    <span class="sep"></span>
+    <button id="bTema" title="Tema claro u oscuro">🌓</button>
+    <button id="bAyuda" title="Manual">? Ayuda</button>
+  </div>
+  <input type="file" id="fAbrir" accept=".json,application/json" hidden>
+</header>
+<nav id="cinta" class="cinta"></nav>
+<main id="area" class="area">
+  <section id="lienzo" class="lienzo">
+    <div id="mundo"><svg id="cables"></svg></div>
+    <div id="marcoSel"></div>
+    <div class="herrLienzo">
+      <button id="bBuscarL" title="Añadir un componente (o doble clic en el lienzo)">＋ Añadir</button>
+      <button id="bEncuadrarL" title="Ver todos los nodos (F)">⤢</button>
+      <span id="zoomL"></span>
+    </div>
+    <div class="leyenda">
+      <span><i class="punto t-num"></i>Número</span><span><i class="punto t-tablero"></i>Tablero</span><span><i class="punto t-hueco"></i>Hueco</span><span><i class="punto t-piezas"></i>Piezas</span><span><i class="punto t-cualq"></i>Cualquiera</span>
+      <span class="suave">· doble línea = lista</span>
+    </div>
+  </section>
+  <div id="divisor" class="divisor" title="Arrastra para repartir el espacio"></div>
+  <section id="vistas" class="vistas">
+    <div class="barraVista">
+      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button></div>
+      <div id="herr3d" class="grupo">
+        <div id="modos3d" class="segmentado">
+          <button data-m="solido" class="activo" title="Sólido con aristas: rápido, para diseñar">Sólido</button>
+          <button data-m="transp" title="Semitransparente: se ve el interior">Transparente</button>
+          <button data-m="aristas" title="Solo aristas (alambre)">Aristas</button>
+          <button data-m="realista" title="Materiales reales (madera escaneada), luces y sombras">Realista</button>
+        </div>
+      </div>
+    </div>
+    <div id="p3d" class="panelVista">
+      <canvas id="c3d"></canvas>
+      <div id="etiquetas3d"></div>
+      <div class="botones3d">
+        <button data-cam="iso" title="Vista en perspectiva">¾</button><button data-cam="frente" title="De frente">Frente</button><button data-cam="lado" title="Desde la izquierda">Lado</button><button data-cam="arriba" title="Desde arriba">Arriba</button><button id="bEncuadrar3d" title="Encuadrar el mueble">⤢</button>
+      </div>
+      <div class="pie3d">
+        <label title="Abre las puertas y saca los cajones (solo en la vista)">🚪 Abrir <input type="range" id="rAbrir" min="0" max="1" step="0.01" value="0"></label>
+        <label class="chk"><input type="checkbox" id="cCotas3d" checked> Cotas</label>
+        <span id="info3d" class="info3d"></span>
+      </div>
+      <div id="pista3d" class="pista3d"></div>
+    </div>
+    <div id="pPlano" class="panelVista oculto">
+      <div class="herrPlano">
+        <label class="chk"><input type="checkbox" id="cOcultas" checked> Líneas ocultas</label>
+        <label class="chk"><input type="checkbox" id="cCotas" checked> Cotas</label>
+        <label class="chk"><input type="checkbox" id="cCadenas" checked> Cotas encadenadas</label>
+        <span id="escalaPlano" class="suave"></span>
+        <span class="crece"></span>
+        <button id="bPlanoPDF">📄 PDF</button><button id="bPlanoDXF">📐 DXF</button>
+      </div>
+      <div id="hojaPlano" class="hojaPlano"></div>
+    </div>
+    <div id="pDesp" class="panelVista oculto">
+      <div class="herrPlano"><span class="suave">Piezas iguales agrupadas</span><span class="crece"></span><button id="bDespCSV">📋 CSV</button><button id="bPiezasDXF">✂ Piezas en DXF</button></div>
+      <div id="tablaDespiece" class="tablaDespiece"></div>
+    </div>
+  </section>
+</main>
+<footer class="estado"><span id="estadoModelo"></span><span id="estadoErrores" class="err"></span><span class="crece"></span><span class="suave">Doble clic: añadir · Arrastra de un enchufe a otro: conectar · Rueda: zoom · Botón derecho o espacio: mover el lienzo</span></footer>
+<div id="pista" class="pista"></div>
+<div id="aviso" class="aviso"></div>
+<script src="assets/js/three-bundle.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual — Muebles por Nodos</title>
+<style>
+:root{--t:#1f2329;--s:#5d6672;--a:#1f6fd1;--b:#d9dde3;--f:#f6f7f9}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--t);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.pag{max-width:880px;margin:0 auto;padding:36px 28px 60px}
+header.port{border-bottom:3px solid #2c8c46;padding-bottom:16px;margin-bottom:26px}
+header.port h1{margin:0;font-size:30px}
+header.port p{margin:4px 0 0;color:var(--s)}
+h2{font-size:21px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--b)}
+h3{font-size:16px;margin:22px 0 6px}
+p,li{margin:6px 0}
+img{max-width:100%;border:1px solid var(--b);border-radius:6px;display:block;margin:12px auto}
+figure{margin:14px 0}
+figcaption{text-align:center;color:var(--s);font-size:13px}
+.caja{background:var(--f);border-left:4px solid var(--a);padding:10px 14px;border-radius:4px;margin:12px 0}
+.caja.ojo{border-left-color:#e08e0b}
+kbd{border:1px solid var(--b);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace;background:#fff}
+code{font:13px ui-monospace,monospace;background:var(--f);padding:0 4px;border-radius:3px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+th,td{border:1px solid var(--b);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--f)}
+.ind{columns:2;gap:30px;font-size:14px}
+.ind a{color:var(--a);text-decoration:none}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.dos img{margin:6px auto}
+.p{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+.cat{display:inline-block;color:#fff;border-radius:4px;padding:0 6px;font-size:12.5px;font-weight:600}
+footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(--s);font-size:12.5px}
+@media (max-width:700px){.dos{grid-template-columns:1fr}.ind{columns:1}}
+@media print{
+  body{font-size:10.5pt}
+  .pag{max-width:none;padding:0}
+  h2,h3{break-after:avoid}
+  figure,table,.caja,.dos,tr{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+  @page{size:A4;margin:13mm 13mm 14mm}
+}
+</style>
+</head>
+<body><div class="pag">
+
+<header class="port">
+  <h1>Muebles por Nodos</h1>
+  <p>Manual de uso · versión 0.1 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+</header>
+
+<div class="ind">
+  <a href="#que">1. Qué es</a><br>
+  <a href="#abrir">2. Abrir el programa</a><br>
+  <a href="#pantalla">3. La pantalla</a><br>
+  <a href="#nodos">4. Nodos y cables</a><br>
+  <a href="#listas">5. Listas (como en Grasshopper)</a><br>
+  <a href="#ejes">6. Medidas, ejes y huecos</a><br>
+  <a href="#comp">7. Los componentes</a><br>
+  <a href="#paso">8. Paso a paso: una estantería</a><br>
+  <a href="#v3d">9. La vista 3D</a><br>
+  <a href="#foto">10. Render fotorrealista</a><br>
+  <a href="#plano">11. Plano y despiece</a><br>
+  <a href="#exportar">12. Exportar</a><br>
+  <a href="#guardar">13. Guardar y abrir</a><br>
+  <a href="#teclas">14. Atajos de teclado</a><br>
+  <a href="#limites">15. Límites de esta versión</a><br>
+</div>
+
+<h2 id="que">1. Qué es</h2>
+<p><b>Muebles por Nodos</b> sirve para diseñar muebles y sacar su modelo 3D, su plano acotado y su despiece. No se dibujan las piezas una a una: el mueble se <b>describe</b> con componentes (nodos) unidos por cables, como en <b>Grasshopper</b> para Rhino. Un nodo «Caja» hace el cuerpo del mueble, un nodo «Baldas» reparte baldas en el hueco que le da la caja, otro pone puertas, otro cajones…</p>
+<p>Como todo está conectado, el diseño es <b>paramétrico</b>: si cambias el ancho, el número de baldas o el grosor del tablero, se recalculan al momento todas las piezas, el plano, las cotas y el despiece. Es una forma distinta de pensar el mueble: primero cómo se construye (la caja, los huecos, lo que va en cada hueco) y luego las medidas.</p>
+<div class="caja">Esta primera versión trabaja con muebles de tipo <b>caja</b>: estanterías, aparadores, cómodas, mesitas, módulos de cocina, librerías… Las piezas son tableros rectos (y patas y tiradores).</div>
+
+<h2 id="abrir">2. Abrir el programa</h2>
+<p>Abre <code>Muebles_Nodos.html</code> con doble clic (Chrome, Edge o Firefox). Funciona sin internet. La carpeta <code>assets</code> tiene que estar al lado del archivo HTML: dentro van el motor 3D, las texturas de madera escaneada y los ejemplos.</p>
+<p>La primera vez se abre el ejemplo de la estantería. Después, el programa recuerda el último diseño (se guarda solo en el navegador) — pero para no perderlo, guárdalo en un archivo con <b>💾 Guardar</b>.</p>
+
+<h2 id="pantalla">3. La pantalla</h2>
+<figure><img src="img/interfaz.jpg" alt="Pantalla del programa"><figcaption>A la izquierda, el lienzo de nodos; a la derecha, la vista 3D (también el plano y el despiece).</figcaption></figure>
+<ul>
+  <li><b>Barra de arriba</b>: nombre del mueble (sale en el plano y en los archivos), Nuevo, Abrir, Guardar, Ejemplos, Deshacer/Rehacer, Exportar, Render, tema claro u oscuro y Ayuda.</li>
+  <li><b>Cinta de componentes</b>: pestañas <span class="cat" style="background:#6b7480">Parámetros</span> <span class="cat" style="background:#a8692f">Mueble</span> <span class="cat" style="background:#16897d">Transformar</span> <span class="cat" style="background:#7d4fa8">Listas</span> <span class="cat" style="background:#2c8c46">Salida</span>. Un clic en un componente lo pone en el centro del lienzo; también se puede arrastrar al sitio que quieras.</li>
+  <li><b>Lienzo de nodos</b> (izquierda): donde se monta el diseño.</li>
+  <li><b>Vistas</b> (derecha): pestañas <b>3D</b>, <b>Plano</b> y <b>Despiece</b>. La raya que separa el lienzo de las vistas se puede arrastrar.</li>
+  <li><b>Barra de abajo</b>: número de piezas y medidas totales del mueble, y si hay algún nodo con error.</li>
+</ul>
+
+<h2 id="nodos">4. Nodos y cables</h2>
+<figure><img src="img/nodos.png" alt="Nodos conectados" style="max-width:640px"><figcaption>Deslizadores y un tablero conectados a una Caja; el hueco de la caja va a «Divisiones».</figcaption></figure>
+<p>Cada nodo tiene <b>entradas</b> a la izquierda y <b>salidas</b> a la derecha, con un enchufe de color según lo que llevan:</p>
+<table>
+<tr><th>Color</th><th>Dato</th><th>Ejemplo</th></tr>
+<tr><td><span class="p" style="background:#7d8794"></span>Gris</td><td>Número</td><td>Un ancho, una cantidad de baldas, una holgura (en mm).</td></tr>
+<tr><td><span class="p" style="background:#b5783a"></span>Marrón</td><td>Tablero</td><td>Material, grosor y canto (lo da el nodo «Tablero»).</td></tr>
+<tr><td><span class="p" style="background:#2f80c8"></span>Azul</td><td>Hueco</td><td>Un espacio vacío del mueble donde se pueden meter baldas, divisiones, puertas o cajones.</td></tr>
+<tr><td><span class="p" style="background:#e0741c"></span>Naranja</td><td>Piezas</td><td>Los tableros (y herrajes) que forman el mueble.</td></tr>
+<tr><td><span class="p" style="background:#9156b8"></span>Morado</td><td>Cualquiera</td><td>Entradas y salidas que aceptan cualquier dato (Elemento, Panel…).</td></tr>
+</table>
+<h3>Añadir nodos</h3>
+<ul>
+  <li>Desde la cinta de componentes: clic (aparece en el centro) o arrastrar al lienzo.</li>
+  <li><b>Doble clic en un sitio vacío del lienzo</b>: se abre el buscador. Escribe parte del nombre («bal», «puer»…) y pulsa <kbd>Intro</kbd>. Si escribes <b>un número</b> (por ejemplo <code>1200</code>) se crea un deslizador con ese valor.</li>
+  <li>Si sueltas un cable en un sitio vacío, también se abre el buscador, solo con los componentes que pueden recibir ese dato, y el nodo nuevo queda conectado.</li>
+</ul>
+<div class="dos"><figure><img src="img/buscador.png" alt="Buscador"><figcaption>El buscador (doble clic en el lienzo).</figcaption></figure>
+<figure><img src="img/pista.png" alt="Datos de un enchufe"><figcaption>Al pasar el ratón por un enchufe se ven sus datos.</figcaption></figure></div>
+<h3>Conectar y desconectar</h3>
+<ul>
+  <li>Arrastra desde un enchufe de <b>salida</b> hasta un enchufe de <b>entrada</b> (o al revés). Mientras arrastras, los enchufes compatibles se agrandan. No deja unir datos que no encajan (un número en un hueco) ni hacer bucles.</li>
+  <li>Una entrada normal solo tiene un cable: el nuevo sustituye al anterior. Con <kbd>Mayús</kbd> pulsada se añade otro cable a la misma entrada. Las entradas «Mueble», «Piezas» de Mover, Unir, Panel y Salida admiten siempre varios cables.</li>
+  <li>Para quitar un cable, arrástralo desde su entrada y suéltalo en un sitio vacío; o haz clic en el cable y pulsa <kbd>Supr</kbd>.</li>
+</ul>
+<h3>Valores dentro del nodo</h3>
+<p>Las entradas de número sin cable tienen una casilla para escribir el valor (con <kbd>↑</kbd> <kbd>↓</kbd> sube o baja 1; con <kbd>Mayús</kbd>, 10). Si les llega un cable, la casilla se oculta y se ve el valor que llega. Las entradas de tablero sin cable usan el tablero por defecto (melamina blanca de 19 mm). Abajo están los ajustes (desplegables) del nodo.</p>
+<p>En el <b>deslizador</b>, doble clic en el valor para cambiar el nombre, el valor, el mínimo, el máximo y el paso. Doble clic en el título de cualquier nodo para ponerle un nombre propio («Ancho», «Hueco de arriba»…).</p>
+<h3>Estado de cada nodo</h3>
+<table>
+<tr><th>Aspecto</th><th>Qué pasa</th></tr>
+<tr><td>Normal</td><td>Todo bien. Junto a cada salida, el número de elementos que da.</td></tr>
+<tr><td>Borde discontinuo</td><td>Le falta una entrada obligatoria (por ejemplo, un hueco). No da nada.</td></tr>
+<tr><td>Borde naranja</td><td>Aviso: funciona, pero algo no cuadra (lo explica debajo).</td></tr>
+<tr><td>Cabecera roja</td><td>Error: no se puede construir (por ejemplo, no caben las baldas). El mensaje dice por qué.</td></tr>
+</table>
+<h3>Moverse por el lienzo</h3>
+<p>Rueda del ratón: acercar y alejar. Arrastrar con el <b>botón derecho</b> (o con el central, o con <kbd>Espacio</kbd> pulsado): mover el lienzo. Arrastrar en vacío con el izquierdo: seleccionar varios nodos con un marco. <kbd>F</kbd> o ⤢: ver todo. Clic derecho en un nodo: renombrar, duplicar, desconectar, borrar y ver qué hace.</p>
+
+<h2 id="listas">5. Listas (como en Grasshopper)</h2>
+<p>Por un cable no pasa un dato suelto sino una <b>lista</b>. Cuando lleva más de un elemento, el cable se dibuja <b>con doble línea</b>. Por ejemplo, «Baldas» con 4 baldas da una lista de 5 huecos.</p>
+<ul>
+  <li>Si un nodo recibe varias listas, trabaja <b>elemento a elemento</b>: el primer hueco con el primer número, el segundo con el segundo… Si una lista es más corta, repite su último elemento («lista más larga»). Así, en la librería del ejemplo, «Baldas» recibe 4 huecos y una cantidad (2) y pone 2 baldas en cada hueco.</li>
+  <li>Algunas entradas reciben <b>la lista entera</b> (lo dice la ayuda del nodo): el «Reparto» de baldas y cajones, el «Mueble» de Base y Encimera, las «Piezas» de Mover…</li>
+  <li><b>Elemento</b> saca uno de la lista por su posición (0 es el primero, −1 el último). Sirve para elegir en qué hueco va cada cosa.</li>
+  <li><b>Serie</b> da números en progresión (0, 600, 1200…) y <b>Mover</b> hace una copia por cada valor: así se repiten módulos.</li>
+  <li><b>Panel</b> muestra lo que lleva un cable; <b>Longitud</b>, cuántos elementos tiene.</li>
+</ul>
+
+<h2 id="ejes">6. Medidas, ejes y huecos</h2>
+<p>Todo va en <b>milímetros</b>. Los ejes: <b>X</b> el ancho (de izquierda a derecha), <b>Y</b> el alto y <b>Z</b> el fondo (Z = 0 es la parte de atrás; el frente del mueble mira hacia +Z). El origen es la esquina de atrás, abajo, a la izquierda.</p>
+<p>Un <b>hueco</b> es el espacio libre que deja una caja o una división. Guarda sus medidas y cuánto puede tapar un frente por cada lado: en el borde del mueble, el canto entero del tablero; junto a una balda o una división, la mitad (así dos puertas vecinas se reparten el canto de la balda). Las baldas dan los huecos <b>de abajo arriba</b>; las divisiones, <b>de izquierda a derecha</b>.</p>
+
+<h2 id="comp">7. Los componentes</h2>
+<h3><span class="cat" style="background:#6b7480">Parámetros</span></h3>
+<table>
+<tr><th>Nodo</th><th>Qué hace</th></tr>
+<tr><td>⟷ Deslizador</td><td>Un número que se cambia arrastrando (con mínimo, máximo y paso).</td></tr>
+<tr><td># Números</td><td>Uno o varios números escritos: <code>300, 450, 612.5</code> (o con punto y coma y coma decimal: <code>300; 612,5</code>).</td></tr>
+<tr><td>⋯ Serie</td><td>Inicio, paso y cantidad → lista de números.</td></tr>
+<tr><td>± Operación</td><td>A + B, A − B, A × B, A ÷ B, mínimo, máximo o redondear al múltiplo de B.</td></tr>
+<tr><td>ƒ Expresión</td><td>Una fórmula con x, y, z, por ejemplo <code>(x - 2*19) / 3</code>. Admite min, max, round, floor, ceil, abs, sqrt.</td></tr>
+<tr><td>▭ Tablero</td><td>Material (melaminas, lacados, DM, maderas, contrachapado, cristal), grosor y canto (para el despiece).</td></tr>
+</table>
+<h3><span class="cat" style="background:#a8692f">Mueble</span></h3>
+<table>
+<tr><th>Nodo</th><th>Entradas → salidas</th><th>Qué hace</th></tr>
+<tr><td>▣ Caja</td><td>Ancho, Alto, Fondo, Tablero, Tablero trasera → Piezas, Hueco</td><td>Laterales, techo, suelo y trasera. Montaje: laterales enteros o techo y suelo enteros. Trasera: clavada detrás, en ranura (a 10 mm del fondo) o sin trasera. Si no se conecta el tablero de la trasera, es del mismo material y de 4 mm.</td></tr>
+<tr><td>☰ Baldas</td><td>Hueco, Cantidad, Tablero, Reparto, Retranqueo → Piezas, Huecos</td><td>Baldas horizontales, fijas o móviles (1 mm de holgura por lado). Reparto: proporciones de los huecos de abajo arriba (<code>1, 1, 2</code>: el de arriba el doble). Retranqueo: cuánto se quedan atrás del frente.</td></tr>
+<tr><td>┃ Divisiones</td><td>Hueco, Cantidad, Tablero, Reparto, Retranqueo → Piezas, Huecos</td><td>Separadores verticales, con reparto de izquierda a derecha.</td></tr>
+<tr><td>◫ Puertas</td><td>Hueco, Tablero, Holgura → Piezas</td><td>Una (bisagras a la izquierda o a la derecha), dos, o abatible hacia arriba o hacia abajo. Montaje exterior (tapa los cantos) o interior (enrasada). Holgura: separación entre puertas; en los bordes queda la mitad. Tirador: barra, pomo o ninguno, en metal negro, aluminio o latón.</td></tr>
+<tr><td>☷ Cajones</td><td>Hueco, Cantidad, Tablero frente, Tablero cajón, Reparto, Holgura → Piezas</td><td>Frentes apilados y, detrás, la caja de cada cajón: dos laterales, delantera, trasera y fondo de 8 mm. Guías laterales (12,5 mm por lado) u ocultas (5 mm). El largo del cajón se redondea a 50 mm (largos de guía).</td></tr>
+<tr><td>⊥ Base</td><td>Mueble, Tablero zócalo, Alto, Retranqueo, Grueso pata → Piezas</td><td>Sube el mueble y le pone zócalo (frente, trasera y costados) o cuatro patas (seis si mide más de 1400 mm): cuadradas, redondas o de metal finas.</td></tr>
+<tr><td>▔ Encimera</td><td>Mueble, Tablero, vuelos → Piezas</td><td>Un tablero encima, con vuelo delante, a los lados y detrás.</td></tr>
+</table>
+<h3><span class="cat" style="background:#16897d">Transformar</span> <span class="cat" style="background:#7d4fa8">Listas</span> <span class="cat" style="background:#2c8c46">Salida</span></h3>
+<table>
+<tr><th>Nodo</th><th>Qué hace</th></tr>
+<tr><td>✥ Mover</td><td>Desplaza las piezas en X, Y, Z. Con una lista de valores, una copia en cada posición.</td></tr>
+<tr><td>⧉ Repetir</td><td>Copias en fila (a lo ancho, hacia arriba o hacia delante). Con distancia 0, juntas.</td></tr>
+<tr><td>⟳ Girar</td><td>Gira las piezas en planta 90°, 180° o 270° sin moverlas de su sitio (para muebles en L).</td></tr>
+<tr><td>⊕ Unir</td><td>Junta varias listas de piezas en una.</td></tr>
+<tr><td>[i] Elemento · #[] Longitud · ⤡ Medidas · ▤ Panel</td><td>Sacar un elemento, contar, medir un grupo de piezas (ancho, alto, fondo) y ver lo que lleva un cable.</td></tr>
+<tr><td>◆ Mueble</td><td>La salida: lo que le llega es el mueble de la vista 3D, del plano, del despiece y de las exportaciones. Si no hay ninguno, se muestran las piezas que no van a ningún sitio.</td></tr>
+<tr><td>✎ Nota</td><td>Un comentario en el lienzo.</td></tr>
+</table>
+
+<h2 id="paso">8. Paso a paso: una estantería</h2>
+<ol>
+  <li><b>🗋 Nuevo</b>: aparece un Tablero, una Caja y la salida Mueble, ya conectados.</li>
+  <li>En el Tablero elige el material (por ejemplo, roble) y el grosor (19).</li>
+  <li>Escribe en la Caja el ancho (800), el alto (1800) y el fondo (300). O mejor: doble clic en el lienzo, escribe <code>800</code>, <kbd>Intro</kbd>, y conecta el deslizador a «Ancho». Ahora el ancho se cambia arrastrando.</li>
+  <li>Añade <b>Baldas</b>: conecta el <i>Hueco</i> de la caja a su <i>Hueco</i>, el Tablero a su <i>Tablero</i> y escribe 4 en <i>Cantidad</i>.</li>
+  <li>Añade <b>Unir</b>: las <i>Piezas</i> de la caja a A y las de las baldas a B.</li>
+  <li>Añade <b>Base</b> (zócalo de 70): <i>Piezas</i> de Unir → <i>Mueble</i>. Y la salida de la base al nodo <b>Mueble</b> (quita el cable que venía de la caja).</li>
+  <li>Mira el <b>Plano</b> y el <b>Despiece</b>, y exporta lo que necesites.</li>
+</ol>
+<div class="caja">Los ejemplos (🪑 Ejemplos) están hechos así y se pueden cambiar: es la mejor forma de aprender. El ejemplo sustituye al diseño actual; con Deshacer (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) vuelves al tuyo.</div>
+<figure><img src="img/ejemplos.jpg" alt="Ejemplos" style="max-width:700px"><figcaption>Los ejemplos: estantería, cómoda, aparador, mesita, muebles de cocina y librería.</figcaption></figure>
+
+<h2 id="v3d">9. La vista 3D</h2>
+<figure><img src="img/modos3d.jpg" alt="Modos de la vista 3D"><figcaption>Sólido, transparente, aristas y realista (con las puertas abiertas).</figcaption></figure>
+<ul>
+  <li><b>Sólido</b>: colores planos con las aristas marcadas. Es el modo rápido para diseñar.</li>
+  <li><b>Transparente</b>: se ve el interior (cajas de los cajones, baldas detrás de las puertas).</li>
+  <li><b>Aristas</b>: solo las líneas, como un alambre.</li>
+  <li><b>Realista</b>: maderas escaneadas (con su veta y su relieve), luz de estudio y sombras. La veta va a lo largo de la medida mayor de cada pieza.</li>
+</ul>
+<p>Girar: arrastrar con el botón izquierdo. Mover: con el derecho. Acercar: rueda. Botones ¾, Frente, Lado, Arriba y ⤢ (encuadrar). <b>🚪 Abrir</b> abre las puertas y saca los cajones (solo en la vista). <b>Cotas</b> muestra el ancho, el alto y el fondo totales.</p>
+<p>Al seleccionar un nodo, sus piezas se ven <b>en verde</b>. Al revés: un clic en una pieza selecciona el nodo que la ha creado y el lienzo lo muestra. Al pasar el ratón por una pieza se ve su nombre, medidas y material.</p>
+
+<h2 id="foto">10. Render fotorrealista</h2>
+<p><b>📷 Render</b> calcula una imagen con trazado de rayos (la luz rebota por la escena): sombras suaves, reflejos y la madera escaneada, sobre un fondo de estudio sin esquinas. Usa el encuadre de la vista 3D. Se elige el tamaño, la calidad (número de muestras), el color de fondo y si las puertas salen como en la vista o cerradas. Al terminar, <b>💾 Guardar PNG</b>.</p>
+<div class="caja ojo">Necesita la tarjeta gráfica: con una gráfica normal, «Buena» tarda menos de un minuto. En ordenadores sin gráfica puede ir muy lento; usa «Borrador» o un tamaño menor, o el modo «Realista» de la vista 3D y 📷 Imagen de la vista (Exportar).</div>
+
+<h2 id="plano">11. Plano y despiece</h2>
+<figure><img src="img/plano.png" alt="Plano"><figcaption>El plano: alzado, planta y perfil izquierdo en proyección europea, con cotas y cajetín, en A3.</figcaption></figure>
+<ul>
+  <li>Tres vistas en <b>proyección europea</b> (sistema europeo, el del dibujo técnico en España): alzado, planta debajo y perfil izquierdo a la derecha.</li>
+  <li><b>Líneas ocultas</b> en discontinua (baldas detrás de las puertas, cajas de los cajones…). Se pueden quitar.</li>
+  <li><b>Cotas</b>: ancho, alto y fondo totales, y <b>cotas encadenadas</b> con la posición de las piezas horizontales (a la izquierda del alzado) y verticales (encima).</li>
+  <li>La <b>escala</b> se elige sola (1:5, 1:10, 1:15, 1:20…) para que quepa en un A3; el cajetín lleva el nombre del mueble, la escala, la fecha y el número de piezas.</li>
+</ul>
+<p>El <b>Despiece</b> agrupa las piezas iguales (mismo material y medidas) y da cantidad, largo, ancho, grueso, material y canto; aparte, los herrajes (tiradores, patas de metal) y la superficie de tablero por material y grosor.</p>
+<figure><img src="img/despiece.jpg" alt="Despiece" style="max-width:640px"><figcaption>El despiece del aparador.</figcaption></figure>
+
+<h2 id="exportar">12. Exportar</h2>
+<table>
+<tr><th>Formato</th><th>Qué lleva</th><th>Para qué</th></tr>
+<tr><td>OBJ</td><td>Malla 3D de todas las piezas (cada pieza es un objeto, con su material), en mm, Y hacia arriba.</td><td>Blender, SketchUp, Rhino, Fusion, SolidCraft…</td></tr>
+<tr><td>OBJ con materiales (.zip)</td><td>El .obj y el .mtl con los colores.</td><td>Igual, con colores.</td></tr>
+<tr><td>STL</td><td>Malla binaria de todo el mueble, en mm.</td><td>Impresión 3D de maquetas (escala en el programa de impresión), visores 3D.</td></tr>
+<tr><td>Plano en DXF</td><td>Las vistas, cotas, textos y el cajetín, en capas (CONTORNO, OCULTAS, COTAS, TEXTO, MARCO), DXF R12. Dibujado a tamaño real: la hoja A3 sale a la escala del plano.</td><td>LibreCAD, AutoCAD, QCAD…</td></tr>
+<tr><td>Piezas en DXF</td><td>Cada pieza plana a tamaño real (1:1) como contorno cerrado, con su número y medidas, una capa por material y grosor.</td><td>CAM de la CNC, cortadora láser, optimizador de corte.</td></tr>
+<tr><td>Plano en PDF</td><td>Hoja 1: el plano en A3, vectorial. Hoja 2 (A4): el despiece.</td><td>Imprimir, entregar.</td></tr>
+<tr><td>Plano en SVG</td><td>El plano como imagen vectorial.</td><td>Inkscape, web.</td></tr>
+<tr><td>Despiece en CSV</td><td>La tabla del despiece (separada por punto y coma).</td><td>Excel, LibreOffice Calc, presupuestos.</td></tr>
+<tr><td>Modelo en JSON</td><td>Las piezas calculadas con posición, medidas y material.</td><td>Otros programas.</td></tr>
+<tr><td>Imagen PNG</td><td>Lo que se ve en la vista 3D.</td><td>Presentaciones.</td></tr>
+</table>
+<p>Las exportaciones salen siempre con el mueble cerrado (sin abrir puertas ni cajones).</p>
+
+<h2 id="guardar">13. Guardar y abrir</h2>
+<p><b>💾 Guardar</b> descarga un archivo <code>.muebles.json</code> con los nodos, los cables y los valores: es el diseño editable. <b>📂 Abrir</b> lo vuelve a cargar. Además, el programa guarda solo el último diseño en el navegador, pero eso se pierde si se borran los datos del navegador o se cambia de ordenador.</p>
+
+<h2 id="teclas">14. Atajos de teclado</h2>
+<table>
+<tr><th>Tecla</th><th>Acción</th></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Guardar / abrir</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd>, <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Copiar, pegar y duplicar nodos (con los cables que hay entre ellos)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Seleccionar todos los nodos</td></tr>
+<tr><td><kbd>Supr</kbd></td><td>Borrar los nodos o el cable seleccionados</td></tr>
+<tr><td><kbd>F</kbd></td><td>Ver todos los nodos</td></tr>
+<tr><td><kbd>Espacio</kbd> + arrastrar</td><td>Mover el lienzo</td></tr>
+<tr><td><kbd>Mayús</kbd> al conectar</td><td>Añadir un cable más a la entrada (sin quitar el que había)</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Quitar la selección, cerrar menús y ventanas</td></tr>
+</table>
+
+<h2 id="limites">15. Límites de esta versión</h2>
+<ul>
+  <li>Solo muebles de tipo caja, con piezas rectas alineadas con los ejes (y patas, pomos y tiradores). Aún no hay piezas inclinadas, curvas ni ensambles (están en Boceto a Render 3D).</li>
+  <li>No hay herrajes de unión (espigas, minifix, bisagras de cazoleta) ni mecanizados en el despiece.</li>
+  <li>Las listas son planas (no hay «árboles de datos» como en Grasshopper).</li>
+  <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
+</ul>
+
+<footer>Muebles por Nodos · versión 0.1 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+</div></body>
+</html>

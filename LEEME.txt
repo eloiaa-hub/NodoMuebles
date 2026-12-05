@@ -1,0 +1,24 @@
+MUEBLES POR NODOS (versión 0.1, de prueba) · Por Eloi A.A.
+=========================================================
+
+Diseño paramétrico de muebles tipo caja con nodos, al estilo de Grasshopper:
+componentes (caja, baldas, divisiones, puertas, cajones, base, encimera...) unidos
+por cables. Al cambiar un valor se recalculan el 3D, el plano y el despiece.
+
+Abrir: doble clic en Muebles_Nodos.html (Chrome, Edge o Firefox). Funciona sin
+internet; la carpeta «assets» tiene que estar al lado.
+
+Manual: ayuda/manual.html y ayuda/manual.pdf
+
+Exporta: diseño editable (.muebles.json), OBJ, OBJ+MTL (zip), STL, plano en DXF,
+piezas en DXF a tamaño real (CNC/láser), plano en PDF con despiece, SVG, CSV y PNG.
+
+Para programar (herramientas_desarrollo):
+  - El código está en herramientas_desarrollo/src/0*.js. Después de cambiarlo:
+      bash herramientas_desarrollo/construir.sh      (genera assets/js/app.js; no editar app.js a mano)
+  - Pruebas:      NODE_PATH=$(npm root -g) node herramientas_desarrollo/pruebas/probar.js
+  - Miniaturas:   NODE_PATH=$(npm root -g) node herramientas_desarrollo/miniaturas.js
+  - Capturas del manual: node herramientas_desarrollo/capturas.js; PDF: node herramientas_desarrollo/manual_pdf.js
+
+Licencias: three.js y three-gpu-pathtracer (MIT, assets/js/*LICENSE*); maderas
+escaneadas de Poly Haven (CC0, assets/texturas/pbr/LEEME.txt).
