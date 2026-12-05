@@ -82,6 +82,38 @@ prueba('listas: elemento, serie y mover; una caja por cada número', async ctx =
   const lib = await p.evaluate(() => { __app.cargarEjemplo('libreria'); return __app.MODELO().filter(x => x.rol === 'balda').length; });
   cierto(lib === 8, 'librería: baldas ' + lib);
 });
+prueba('mueble en cadena: «En huecos», módulos (agrupar, desagrupar, biblioteca), ordenar y plegar', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const firma = () => p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, Math.round(x.x), Math.round(x.y), Math.round(x.z), Math.round(x.w), Math.round(x.h), Math.round(x.d)]).sort()));
+  const r = await p.evaluate(() => { const M = __app.MODELO(), pu = M.filter(x => x.rol === 'puerta'), cj = M.filter(x => x.rol === 'frente'); return { pu: Math.max(...pu.map(x => x.x + x.w)), cj: Math.min(...cj.map(x => x.x)), ba: M.filter(x => x.rol === 'balda').length }; });
+  cierto(r.pu < r.cj && r.ba === 1, 'puertas en el hueco 0 y cajones en el 1: ' + JSON.stringify(r));
+  // un hueco que no existe: aviso
+  await p.evaluate(() => { const n = __app.G().nodos.find(n => n.tipo === 'cajones'); n.v.en = '5'; __app.todoCambiado(); });
+  cierto(await p.evaluate(() => /No hay hueco 5/.test(__app.RES()[__app.G().nodos.find(n => n.tipo === 'cajones').id].msg.join())), 'sin aviso de hueco inexistente');
+  await p.evaluate(() => { const n = __app.G().nodos.find(n => n.tipo === 'cajones'); n.v.en = '1'; __app.todoCambiado(); });
+  const antes = await firma();
+  // agrupar caja, divisiones y puertas en un módulo: el mueble no cambia
+  await p.evaluate(() => { const g = __app.G(); __app.seleccion.clear(); g.nodos.filter(n => ['caja', 'divisiones', 'puertas', 'deslizador'].includes(n.tipo)).forEach(n => __app.seleccion.add(n.id)); __app.crearModulo(); });
+  await p.waitForSelector('#rMod'); await p.waitForTimeout(80); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+  cierto(await p.evaluate(() => __app.G().nodos.filter(n => n.tipo === 'modulo').length === 1), 'no se crea el módulo');
+  cierto((await firma()) === antes, 'el módulo cambia el mueble');
+  cierto(await p.evaluate(() => Object.values(__app.RES()).every(r => r.est !== 'error')), 'errores tras agrupar');
+  // el ancho del módulo es una entrada (era un deslizador)
+  await p.evaluate(() => { const m = __app.G().nodos.find(n => n.tipo === 'modulo'); m.v.ancho = '1800'; __app.todoCambiado(); });
+  cierto(await p.evaluate(() => Math.round(Math.max(...__app.MODELO().map(x => x.x + x.w))) === 1800), 'la entrada del módulo no cambia el ancho');
+  await p.evaluate(() => { const m = __app.G().nodos.find(n => n.tipo === 'modulo'); m.v.ancho = '1500'; __app.todoCambiado(); __app.guardarModuloEnBiblioteca(m.id); });
+  cierto(await p.evaluate(() => __app.modulosDisponibles().some(m => m.nombre === 'Módulo')), 'no está en la biblioteca');
+  await p.evaluate(() => __app.desagruparModulo(__app.G().nodos.find(n => n.tipo === 'modulo').id));
+  cierto((await firma()) === antes && await p.evaluate(() => !__app.G().nodos.some(n => n.tipo === 'modulo')), 'desagrupar no devuelve el mismo mueble');
+  // ordenar: ningún nodo encima de otro
+  await p.evaluate(() => __app.ordenarNodos()); await p.waitForTimeout(100);
+  const solapes = await p.evaluate(() => { const r = [...document.querySelectorAll('.nodo')].map(e => { const n = __app.nodoPorId(e.dataset.id); return [n.x, n.y, n.x + e.offsetWidth, n.y + e.offsetHeight]; }); let k = 0; for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i][0] < r[j][2] && r[j][0] < r[i][2] && r[i][1] < r[j][3] && r[j][1] < r[i][3]) k++; return k; });
+  cierto(solapes === 0, 'nodos solapados tras ordenar: ' + solapes);
+  const h0 = await p.evaluate(() => document.querySelector('.tipo-cajones').offsetHeight);
+  await p.click('#bPlegarL'); await p.waitForTimeout(100);
+  cierto(await p.evaluate(h0 => document.querySelector('.tipo-cajones').offsetHeight < h0 * .7, h0), 'plegar no reduce los nodos');
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('guardar y abrir: el mismo mueble', async ctx => {
   const p = await abrir(ctx, 'aparador');
   const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));

@@ -5,8 +5,8 @@
    Cada cable lleva una LISTA de datos (como en Grasshopper); con varias listas, se empareja elemento a elemento y la
    más corta repite su último elemento («lista más larga»). */
 const COMP = {};
-const CATEGORIAS = [['param', 'Parámetros'], ['mueble', 'Mueble'], ['transf', 'Transformar'], ['lista', 'Listas'], ['salida', 'Salida']];
-const TIPOS = { num: 'Número', tablero: 'Tablero', hueco: 'Hueco', piezas: 'Piezas', cualq: 'Cualquiera' };
+const CATEGORIAS = [['param', 'Parámetros'], ['mueble', 'Mueble'], ['transf', 'Transformar'], ['lista', 'Listas'], ['salida', 'Salida'], ['modulo', 'Módulos']];
+const TIPOS = { num: 'Número', tablero: 'Tablero', hueco: 'Hueco', piezas: 'Piezas', mueble: 'Mueble', cualq: 'Cualquiera' };
 function comp(tipo, def) { def.tipo = tipo; def.ent = def.ent || []; def.sal = def.sal || []; def.aj = def.aj || []; COMP[tipo] = def; }
 
 /* ---------- ayudas de geometría ---------- */
@@ -138,17 +138,29 @@ comp('tablero', {
 });
 
 /* =============== MUEBLE =============== */
+// Trabaja en los huecos elegidos («En huecos»: números de orden, vacío = todos) y deja los demás como estaban.
+// fn(hueco, ...) → { piezas, huecos }. Salidas: mueble (piezas que llegan + nuevas, y la lista de huecos actualizada), piezas nuevas y huecos nuevos.
+function enHuecos(I, ctx, extras, fn) {
+  const H = I.hueco, N = H.length;
+  let sel = (I.en || []).map(i => Math.round(i)).map(i => i < 0 ? i + N : i);
+  const malos = sel.filter(i => i < 0 || i >= N); if (malos.length) ctx.aviso('No hay hueco ' + malos.join(', ') + ' (hay ' + N + ', del 0 al ' + (N - 1) + ')');
+  sel = sel.length ? [...new Set(sel.filter(i => i >= 0 && i < N))] : H.map((_, i) => i);
+  const res = cadaUno([sel.map(i => H[i])].concat(extras), fn), piezas = res.flatMap(r => r.piezas), nuevos = res.flatMap(r => r.huecos), todos = [];
+  H.forEach((h, i) => { const j = sel.indexOf(i); if (j < 0) todos.push(h); else if (res[j]) todos.push(...res[j].huecos); });
+  for (let j = sel.length; j < res.length; j++) todos.push(...res[j].huecos);
+  return { piezas, huecos: nuevos, mueble: [{ _t: 'mueble', piezas: (I._previas || []).concat(piezas), huecos: todos }] };
+}
 comp('caja', {
-  n: 'Caja', cat: 'mueble', ico: '▣', desc: 'El cuerpo del mueble: dos laterales, techo, suelo y trasera. Da las piezas y el hueco interior, para meter baldas, divisiones, puertas o cajones.',
+  n: 'Caja', cat: 'mueble', ico: '▣', desc: 'El cuerpo del mueble: dos laterales, techo, suelo y trasera. Da el mueble (sus piezas y el hueco interior): conéctalo a Baldas, Divisiones, Puertas o Cajones, que lo van completando en cadena.',
   ent: [{ k: 'ancho', n: 'Ancho', t: 'num', def: 800 }, { k: 'alto', n: 'Alto', t: 'num', def: 720 }, { k: 'fondo', n: 'Fondo', t: 'num', def: 400 },
     { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'trasera', n: 'Tablero trasera', t: 'tablero', opc: true }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'hueco', n: 'Hueco', t: 'hueco' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'hueco', n: 'Hueco', t: 'hueco' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'laterales', ops: [['laterales', 'Laterales enteros'], ['tapas', 'Techo y suelo enteros']] },
     { k: 'tras', n: 'Trasera', tipo: 'sel', def: 'clavada', ops: [['clavada', 'Clavada detrás'], ['ranura', 'En ranura'], ['ninguna', 'Sin trasera']] }],
   calc(I, V, ctx) {
-    const piezas = [], huecos = [];
+    const piezas = [], huecos = [], muebles = [];
     cadaUno([I.ancho, I.alto, I.fondo, I.tablero], (W, H, D, tb) => {
-      const t = tb.grosor, tt = I.trasera[0] || { mat: tb.mat, grosor: 4, canto: '0' }, g = tt.grosor;
+      const n0 = piezas.length, t = tb.grosor, tt = I.trasera[0] || { mat: tb.mat, grosor: 4, canto: '0' }, g = tt.grosor;
       if (W <= 2 * t || H <= 2 * t) ctx.error('El ancho y el alto tienen que ser mayores que dos grosores de tablero (' + fmt(2 * t) + ' mm)');
       const zb = V.tras === 'clavada' ? g : 0, zi = V.tras === 'clavada' ? g : V.tras === 'ranura' ? 10 + g : 0;
       if (D <= zi + 20) ctx.error('El fondo es demasiado pequeño');
@@ -162,22 +174,23 @@ comp('caja', {
       }
       if (V.tras === 'clavada') piezas.push(pieza('Trasera', 'trasera', 0, 0, 0, W, H, g, tt.mat, { canto: '0' }));
       if (V.tras === 'ranura') piezas.push(pieza('Trasera', 'trasera', t - 8, t - 8, 10, W - 2 * t + 16, H - 2 * t + 16, g, tt.mat, { canto: '0' }));
-      huecos.push(hueco(t, t, zi, W - 2 * t, H - 2 * t, D - zi, { i: t, d: t, a: t, b: t }));
+      const h = hueco(t, t, zi, W - 2 * t, H - 2 * t, D - zi, { i: t, d: t, a: t, b: t });
+      huecos.push(h); muebles.push({ _t: 'mueble', piezas: piezas.slice(n0), huecos: [h] });
     });
-    return { piezas, hueco: huecos };
+    return { piezas, hueco: huecos, mueble: muebles };
   },
 });
 comp('baldas', {
   n: 'Baldas', cat: 'mueble', ico: '☰', desc: 'Reparte baldas horizontales en el hueco. «Reparto» son proporciones de abajo arriba (1;1;2 = el de arriba el doble). Da los huecos que quedan, de abajo arriba.',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'n', n: 'Cantidad', t: 'num', def: 2 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 2 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
     { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 0 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
   aj: [{ k: 'tipo', n: 'Balda', tipo: 'sel', def: 'fija', ops: [['fija', 'Fija'], ['movil', 'Móvil (holgura 1 mm)']] }],
   calc(I, V, ctx) {
-    const piezas = [], huecos = [];
-    cadaUno([I.hueco, I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+    return enHuecos(I, ctx, [I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+      const piezas = [], huecos = [];
       n = Math.max(0, Math.round(n)); const t = tb.grosor, g = V.tipo === 'movil' ? 1 : 0;
-      if (!n) { huecos.push(h); return; }
+      if (!n) return { piezas, huecos: [h] };
       const libre = h.h - n * t;
       if (libre <= 0) ctx.error('No caben ' + n + ' baldas de ' + fmt(t) + ' mm en un hueco de ' + fmt(h.h) + ' mm de alto');
       if (retr >= h.d) ctx.error('El retranqueo es mayor que el fondo del hueco');
@@ -187,20 +200,20 @@ comp('baldas', {
         y += tr[k];
         if (k < n) { piezas.push(pieza(V.tipo === 'movil' ? 'Balda móvil' : 'Balda', 'balda', h.x + g, y, h.z, h.w - 2 * g, t, h.d - retr, tb.mat, { canto: tb.canto })); y += t; }
       }
+      return { piezas, huecos };
     });
-    return { piezas, huecos };
   },
 });
 comp('divisiones', {
   n: 'Divisiones', cat: 'mueble', ico: '┃', desc: 'Reparte separadores verticales en el hueco. «Reparto» son proporciones de izquierda a derecha. Da los huecos que quedan, de izquierda a derecha.',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'n', n: 'Cantidad', t: 'num', def: 1 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 1 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
     { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 0 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
   calc(I, V, ctx) {
-    const piezas = [], huecos = [];
-    cadaUno([I.hueco, I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+    return enHuecos(I, ctx, [I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+      const piezas = [], huecos = [];
       n = Math.max(0, Math.round(n)); const t = tb.grosor;
-      if (!n) { huecos.push(h); return; }
+      if (!n) return { piezas, huecos: [h] };
       const libre = h.w - n * t;
       if (libre <= 0) ctx.error('No caben ' + n + ' divisiones de ' + fmt(t) + ' mm en un hueco de ' + fmt(h.w) + ' mm de ancho');
       const tr = repartir(libre, n + 1, I.reparto); let x = h.x;
@@ -209,8 +222,8 @@ comp('divisiones', {
         x += tr[k];
         if (k < n) { piezas.push(pieza('División', 'division', x, h.y, h.z, t, h.h, h.d - retr, tb.mat, { canto: tb.canto })); x += t; }
       }
+      return { piezas, huecos };
     });
-    return { piezas, huecos };
   },
 });
 // marco de un frente (puerta o cajón) sobre un hueco: exterior (tapa los cantos) o interior (enrasado)
@@ -221,14 +234,14 @@ function marcoFrente(h, montaje, g, t) {
 const ABRE = 100 * Math.PI / 180;
 comp('puertas', {
   n: 'Puertas', cat: 'mueble', ico: '◫', desc: 'Una o dos puertas sobre el hueco, o una abatible. «Exterior»: tapan los cantos del mueble; «Interior»: quedan dentro, enrasadas. Holgura: separación entre puertas (y la mitad en los bordes).',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'num', n: 'Puertas', tipo: 'sel', def: '2', ops: [['2', 'Dos puertas'], ['1i', 'Una, bisagras a la izquierda'], ['1d', 'Una, bisagras a la derecha'], ['arriba', 'Abatible hacia arriba'], ['abajo', 'Abatible hacia abajo']] },
     { k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasada)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
-    const piezas = [];
-    cadaUno([I.hueco, I.tablero, I.hol], (h, tb, g) => {
+    return enHuecos(I, ctx, [I.tablero, I.hol], (h, tb, g) => {
+      const piezas = [];
       const t = tb.grosor, m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zpiv = V.montaje === 'interior' ? zf : m.z0;
       if (m.x1 - m.x0 < 60 || m.y1 - m.y0 < 60) ctx.error('El hueco es demasiado pequeño para una puerta');
       const hojas = [];
@@ -248,21 +261,21 @@ comp('puertas', {
         if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - 40 : o.x0 + 40, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
         else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + 40 : m.y1 - 40, zf, false, Math.min(160, W_ - 80), abre));
       }
+      return { piezas, huecos: [h] }; // detrás de las puertas el hueco sigue libre (para baldas)
     });
-    return { piezas };
   },
 });
 comp('cajones', {
   n: 'Cajones', cat: 'mueble', ico: '☷', desc: 'Cajones apilados en el hueco: frente, dos laterales, delantera, trasera y fondo, sobre guías laterales. «Reparto»: proporciones de los frentes, de abajo arriba.',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
     { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
-    const piezas = [];
-    cadaUno([I.hueco, I.n, I.frente, I.hol], (h, n, tf, g) => {
+    return enHuecos(I, ctx, [I.n, I.frente, I.hol], (h, n, tf, g) => {
+      const piezas = [];
       n = Math.max(1, Math.round(n));
       const tcj = I.caja[0] || { mat: tf.mat, grosor: 16, canto: tf.canto }, tc = tcj.grosor, fg = 8, gl = +V.guia, t = tf.grosor;
       const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'interior' ? m.z0 : h.z + h.d;
@@ -287,12 +300,12 @@ comp('cajones', {
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, abre }));
         piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
       }
+      return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones
     });
-    return { piezas };
   },
 });
 comp('base', {
-  n: 'Base', cat: 'mueble', ico: '⊥', desc: 'Pone el mueble sobre un zócalo o sobre patas: lo sube la altura indicada y añade las piezas de la base. Conéctale el mueble entero (todas las piezas).',
+  n: 'Base', cat: 'mueble', ico: '⊥', desc: 'Pone el mueble sobre un zócalo o sobre patas: lo sube la altura indicada y añade las piezas de la base. Conéctale el mueble entero: la salida «Mueble» del último nodo de la cadena (o todas las piezas).',
   ent: [{ k: 'mueble', n: 'Mueble', t: 'piezas', multi: true, lista: true }, { k: 'tablero', n: 'Tablero zócalo', t: 'tablero' },
     { k: 'alto', n: 'Alto', t: 'num', def: 100 }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 40 }, { k: 'grueso', n: 'Grueso pata', t: 'num', def: 40 }],
   sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
@@ -415,6 +428,7 @@ function resumenDato(x) {
   if (x == null) return '—';
   if (typeof x === 'number') return fmt(x);
   if (x._t === 'tablero') return infoMat(x.mat).n + ' · ' + fmt(x.grosor) + ' mm';
+  if (x._t === 'mueble') return 'Mueble: ' + x.piezas.length + ' piezas, ' + x.huecos.length + ' hueco' + (x.huecos.length === 1 ? '' : 's') + ' libre' + (x.huecos.length === 1 ? '' : 's');
   if (x._t === 'hueco') return 'Hueco ' + fmt(x.w) + ' × ' + fmt(x.h) + ' × ' + fmt(x.d);
   if (x._t === 'pieza') return x.nombre + ' ' + medidasPieza(x).txt;
   return String(x);

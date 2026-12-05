@@ -28,14 +28,14 @@ function iniciar3D() {
   cv.addEventListener('pointerup', e => {
     if (!abajo || Math.hypot(e.clientX - abajo.x, e.clientY - abajo.y) > 4 || e.button !== 0) return;
     const p = piezaBajo(e);
-    if (p) { seleccion.clear(); seleccion.add(p.ruta[0]); cableSel = null; marcarSeleccion(); irANodo(p.ruta[0]); infoPieza(p); }
+    if (p) { const id = nodoDePieza(p); seleccion.clear(); if (id) seleccion.add(id); cableSel = null; marcarSeleccion(); if (id) irANodo(id); infoPieza(p); }
     else { seleccion.clear(); marcarSeleccion(); $('#info3d').textContent = ''; }
   });
   cv.addEventListener('pointermove', e => { if (e.buttons) return; const p = piezaBajo(e); cv.style.cursor = p ? 'pointer' : ''; $('#pista3d').style.display = p ? 'block' : 'none'; if (p) { const pi = $('#pista3d'); pi.textContent = p.nombre + ' · ' + medidasPieza(p).txt + ' · ' + infoMat(p.mat).n; const r = cv.getBoundingClientRect(); pi.style.left = (e.clientX - r.left + 14) + 'px'; pi.style.top = (e.clientY - r.top + 14) + 'px'; } });
   cv.addEventListener('pointerleave', () => { $('#pista3d').style.display = 'none'; });
   aplicarTema3D(); redimensionar3D();
 }
-function infoPieza(p) { $('#info3d').textContent = `${p.nombre} · ${medidasPieza(p).txt} mm · ${infoMat(p.mat).n} · nodo «${(nodoPorId(p.ruta[0]) || {}).nom || COMP[(nodoPorId(p.ruta[0]) || {}).tipo]?.n || ''}»`; }
+function infoPieza(p) { $('#info3d').textContent = `${p.nombre} · ${medidasPieza(p).txt} mm · ${infoMat(p.mat).n} · nodo «${(nodoPorId(nodoDePieza(p)) || {}).nom || (defDe(nodoPorId(nodoDePieza(p))) || {}).n || ''}»`; }
 const ray = new (window.THREE ? THREE.Raycaster : Object)();
 function piezaBajo(e) {
   if (!contexto3D) return null;

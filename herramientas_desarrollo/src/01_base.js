@@ -1,6 +1,6 @@
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.1';
+const VERSION = '0.2';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -85,6 +85,7 @@ function modal(titulo, html, botones = [{ txt: 'Cerrar' }], ancho) {
   const zb = f.querySelector('.botonesModal');
   botones.forEach(b => { const e = document.createElement('button'); e.textContent = b.txt; if (b.primario) e.className = 'primario'; e.onclick = () => { const r = b.fn && b.fn(); if (!b.mantener && r !== false) cerrarModal(); }; zb.appendChild(e); });
   f.addEventListener('pointerdown', e => { if (e.target === f) cerrarModal(); });
+  f.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const b = f.querySelector('.botonesModal .primario'); if (b) { e.preventDefault(); b.click(); } } });
   document.body.appendChild(f); return f;
 }
 function cerrarModal() { const m = $('#modal'); if (m) m.remove(); }

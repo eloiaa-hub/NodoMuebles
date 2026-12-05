@@ -83,7 +83,7 @@ function iniciarBarra() {
   $('#cCotas').onchange = e => { OPC_PLANO.cotas = e.target.checked; pintarPlano(); };
   $('#cCadenas').onchange = e => { OPC_PLANO.cadenas = e.target.checked; pintarPlano(); };
   $('#bPlanoPDF').onclick = () => exportar('pdf'); $('#bPlanoDXF').onclick = () => exportar('dxf'); $('#bPiezasDXF').onclick = () => exportar('dxfpiezas'); $('#bDespCSV').onclick = () => exportar('csv');
-  $('#bEncuadrarL').onclick = encuadrarLienzo;
+  $('#bEncuadrarL').onclick = encuadrarLienzo; $('#bOrdenarL').onclick = ordenarNodos; $('#bPlegarL').onclick = plegarTodos;
   $('#bBuscarL').onclick = e => { const r = lienzo().getBoundingClientRect(); abrirBuscador(r.left + 60, r.top + 40); };
 }
 function iniciar() {
@@ -92,8 +92,8 @@ function iniciar() {
   construirCinta(); iniciarLienzo(); iniciar3D(); iniciarBarra(); iniciarTeclado(); iniciarDivisor();
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
-  else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
+  window.__app = { G: () => G, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

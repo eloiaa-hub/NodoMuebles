@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.1';
+const VERSION = '0.2';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -89,6 +89,7 @@ function modal(titulo, html, botones = [{ txt: 'Cerrar' }], ancho) {
   const zb = f.querySelector('.botonesModal');
   botones.forEach(b => { const e = document.createElement('button'); e.textContent = b.txt; if (b.primario) e.className = 'primario'; e.onclick = () => { const r = b.fn && b.fn(); if (!b.mantener && r !== false) cerrarModal(); }; zb.appendChild(e); });
   f.addEventListener('pointerdown', e => { if (e.target === f) cerrarModal(); });
+  f.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const b = f.querySelector('.botonesModal .primario'); if (b) { e.preventDefault(); b.click(); } } });
   document.body.appendChild(f); return f;
 }
 function cerrarModal() { const m = $('#modal'); if (m) m.remove(); }
@@ -101,8 +102,8 @@ function cerrarModal() { const m = $('#modal'); if (m) m.remove(); }
    Cada cable lleva una LISTA de datos (como en Grasshopper); con varias listas, se empareja elemento a elemento y la
    más corta repite su último elemento («lista más larga»). */
 const COMP = {};
-const CATEGORIAS = [['param', 'Parámetros'], ['mueble', 'Mueble'], ['transf', 'Transformar'], ['lista', 'Listas'], ['salida', 'Salida']];
-const TIPOS = { num: 'Número', tablero: 'Tablero', hueco: 'Hueco', piezas: 'Piezas', cualq: 'Cualquiera' };
+const CATEGORIAS = [['param', 'Parámetros'], ['mueble', 'Mueble'], ['transf', 'Transformar'], ['lista', 'Listas'], ['salida', 'Salida'], ['modulo', 'Módulos']];
+const TIPOS = { num: 'Número', tablero: 'Tablero', hueco: 'Hueco', piezas: 'Piezas', mueble: 'Mueble', cualq: 'Cualquiera' };
 function comp(tipo, def) { def.tipo = tipo; def.ent = def.ent || []; def.sal = def.sal || []; def.aj = def.aj || []; COMP[tipo] = def; }
 
 /* ---------- ayudas de geometría ---------- */
@@ -234,17 +235,29 @@ comp('tablero', {
 });
 
 /* =============== MUEBLE =============== */
+// Trabaja en los huecos elegidos («En huecos»: números de orden, vacío = todos) y deja los demás como estaban.
+// fn(hueco, ...) → { piezas, huecos }. Salidas: mueble (piezas que llegan + nuevas, y la lista de huecos actualizada), piezas nuevas y huecos nuevos.
+function enHuecos(I, ctx, extras, fn) {
+  const H = I.hueco, N = H.length;
+  let sel = (I.en || []).map(i => Math.round(i)).map(i => i < 0 ? i + N : i);
+  const malos = sel.filter(i => i < 0 || i >= N); if (malos.length) ctx.aviso('No hay hueco ' + malos.join(', ') + ' (hay ' + N + ', del 0 al ' + (N - 1) + ')');
+  sel = sel.length ? [...new Set(sel.filter(i => i >= 0 && i < N))] : H.map((_, i) => i);
+  const res = cadaUno([sel.map(i => H[i])].concat(extras), fn), piezas = res.flatMap(r => r.piezas), nuevos = res.flatMap(r => r.huecos), todos = [];
+  H.forEach((h, i) => { const j = sel.indexOf(i); if (j < 0) todos.push(h); else if (res[j]) todos.push(...res[j].huecos); });
+  for (let j = sel.length; j < res.length; j++) todos.push(...res[j].huecos);
+  return { piezas, huecos: nuevos, mueble: [{ _t: 'mueble', piezas: (I._previas || []).concat(piezas), huecos: todos }] };
+}
 comp('caja', {
-  n: 'Caja', cat: 'mueble', ico: '▣', desc: 'El cuerpo del mueble: dos laterales, techo, suelo y trasera. Da las piezas y el hueco interior, para meter baldas, divisiones, puertas o cajones.',
+  n: 'Caja', cat: 'mueble', ico: '▣', desc: 'El cuerpo del mueble: dos laterales, techo, suelo y trasera. Da el mueble (sus piezas y el hueco interior): conéctalo a Baldas, Divisiones, Puertas o Cajones, que lo van completando en cadena.',
   ent: [{ k: 'ancho', n: 'Ancho', t: 'num', def: 800 }, { k: 'alto', n: 'Alto', t: 'num', def: 720 }, { k: 'fondo', n: 'Fondo', t: 'num', def: 400 },
     { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'trasera', n: 'Tablero trasera', t: 'tablero', opc: true }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'hueco', n: 'Hueco', t: 'hueco' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'hueco', n: 'Hueco', t: 'hueco' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'laterales', ops: [['laterales', 'Laterales enteros'], ['tapas', 'Techo y suelo enteros']] },
     { k: 'tras', n: 'Trasera', tipo: 'sel', def: 'clavada', ops: [['clavada', 'Clavada detrás'], ['ranura', 'En ranura'], ['ninguna', 'Sin trasera']] }],
   calc(I, V, ctx) {
-    const piezas = [], huecos = [];
+    const piezas = [], huecos = [], muebles = [];
     cadaUno([I.ancho, I.alto, I.fondo, I.tablero], (W, H, D, tb) => {
-      const t = tb.grosor, tt = I.trasera[0] || { mat: tb.mat, grosor: 4, canto: '0' }, g = tt.grosor;
+      const n0 = piezas.length, t = tb.grosor, tt = I.trasera[0] || { mat: tb.mat, grosor: 4, canto: '0' }, g = tt.grosor;
       if (W <= 2 * t || H <= 2 * t) ctx.error('El ancho y el alto tienen que ser mayores que dos grosores de tablero (' + fmt(2 * t) + ' mm)');
       const zb = V.tras === 'clavada' ? g : 0, zi = V.tras === 'clavada' ? g : V.tras === 'ranura' ? 10 + g : 0;
       if (D <= zi + 20) ctx.error('El fondo es demasiado pequeño');
@@ -258,22 +271,23 @@ comp('caja', {
       }
       if (V.tras === 'clavada') piezas.push(pieza('Trasera', 'trasera', 0, 0, 0, W, H, g, tt.mat, { canto: '0' }));
       if (V.tras === 'ranura') piezas.push(pieza('Trasera', 'trasera', t - 8, t - 8, 10, W - 2 * t + 16, H - 2 * t + 16, g, tt.mat, { canto: '0' }));
-      huecos.push(hueco(t, t, zi, W - 2 * t, H - 2 * t, D - zi, { i: t, d: t, a: t, b: t }));
+      const h = hueco(t, t, zi, W - 2 * t, H - 2 * t, D - zi, { i: t, d: t, a: t, b: t });
+      huecos.push(h); muebles.push({ _t: 'mueble', piezas: piezas.slice(n0), huecos: [h] });
     });
-    return { piezas, hueco: huecos };
+    return { piezas, hueco: huecos, mueble: muebles };
   },
 });
 comp('baldas', {
   n: 'Baldas', cat: 'mueble', ico: '☰', desc: 'Reparte baldas horizontales en el hueco. «Reparto» son proporciones de abajo arriba (1;1;2 = el de arriba el doble). Da los huecos que quedan, de abajo arriba.',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'n', n: 'Cantidad', t: 'num', def: 2 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 2 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
     { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 0 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
   aj: [{ k: 'tipo', n: 'Balda', tipo: 'sel', def: 'fija', ops: [['fija', 'Fija'], ['movil', 'Móvil (holgura 1 mm)']] }],
   calc(I, V, ctx) {
-    const piezas = [], huecos = [];
-    cadaUno([I.hueco, I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+    return enHuecos(I, ctx, [I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+      const piezas = [], huecos = [];
       n = Math.max(0, Math.round(n)); const t = tb.grosor, g = V.tipo === 'movil' ? 1 : 0;
-      if (!n) { huecos.push(h); return; }
+      if (!n) return { piezas, huecos: [h] };
       const libre = h.h - n * t;
       if (libre <= 0) ctx.error('No caben ' + n + ' baldas de ' + fmt(t) + ' mm en un hueco de ' + fmt(h.h) + ' mm de alto');
       if (retr >= h.d) ctx.error('El retranqueo es mayor que el fondo del hueco');
@@ -283,20 +297,20 @@ comp('baldas', {
         y += tr[k];
         if (k < n) { piezas.push(pieza(V.tipo === 'movil' ? 'Balda móvil' : 'Balda', 'balda', h.x + g, y, h.z, h.w - 2 * g, t, h.d - retr, tb.mat, { canto: tb.canto })); y += t; }
       }
+      return { piezas, huecos };
     });
-    return { piezas, huecos };
   },
 });
 comp('divisiones', {
   n: 'Divisiones', cat: 'mueble', ico: '┃', desc: 'Reparte separadores verticales en el hueco. «Reparto» son proporciones de izquierda a derecha. Da los huecos que quedan, de izquierda a derecha.',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'n', n: 'Cantidad', t: 'num', def: 1 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 1 }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
     { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 0 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Huecos', t: 'hueco' }],
   calc(I, V, ctx) {
-    const piezas = [], huecos = [];
-    cadaUno([I.hueco, I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+    return enHuecos(I, ctx, [I.n, I.tablero, I.retr], (h, n, tb, retr) => {
+      const piezas = [], huecos = [];
       n = Math.max(0, Math.round(n)); const t = tb.grosor;
-      if (!n) { huecos.push(h); return; }
+      if (!n) return { piezas, huecos: [h] };
       const libre = h.w - n * t;
       if (libre <= 0) ctx.error('No caben ' + n + ' divisiones de ' + fmt(t) + ' mm en un hueco de ' + fmt(h.w) + ' mm de ancho');
       const tr = repartir(libre, n + 1, I.reparto); let x = h.x;
@@ -305,8 +319,8 @@ comp('divisiones', {
         x += tr[k];
         if (k < n) { piezas.push(pieza('División', 'division', x, h.y, h.z, t, h.h, h.d - retr, tb.mat, { canto: tb.canto })); x += t; }
       }
+      return { piezas, huecos };
     });
-    return { piezas, huecos };
   },
 });
 // marco de un frente (puerta o cajón) sobre un hueco: exterior (tapa los cantos) o interior (enrasado)
@@ -317,14 +331,14 @@ function marcoFrente(h, montaje, g, t) {
 const ABRE = 100 * Math.PI / 180;
 comp('puertas', {
   n: 'Puertas', cat: 'mueble', ico: '◫', desc: 'Una o dos puertas sobre el hueco, o una abatible. «Exterior»: tapan los cantos del mueble; «Interior»: quedan dentro, enrasadas. Holgura: separación entre puertas (y la mitad en los bordes).',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'num', n: 'Puertas', tipo: 'sel', def: '2', ops: [['2', 'Dos puertas'], ['1i', 'Una, bisagras a la izquierda'], ['1d', 'Una, bisagras a la derecha'], ['arriba', 'Abatible hacia arriba'], ['abajo', 'Abatible hacia abajo']] },
     { k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasada)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
-    const piezas = [];
-    cadaUno([I.hueco, I.tablero, I.hol], (h, tb, g) => {
+    return enHuecos(I, ctx, [I.tablero, I.hol], (h, tb, g) => {
+      const piezas = [];
       const t = tb.grosor, m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zpiv = V.montaje === 'interior' ? zf : m.z0;
       if (m.x1 - m.x0 < 60 || m.y1 - m.y0 < 60) ctx.error('El hueco es demasiado pequeño para una puerta');
       const hojas = [];
@@ -344,21 +358,21 @@ comp('puertas', {
         if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - 40 : o.x0 + 40, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
         else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + 40 : m.y1 - 40, zf, false, Math.min(160, W_ - 80), abre));
       }
+      return { piezas, huecos: [h] }; // detrás de las puertas el hueco sigue libre (para baldas)
     });
-    return { piezas };
   },
 });
 comp('cajones', {
   n: 'Cajones', cat: 'mueble', ico: '☷', desc: 'Cajones apilados en el hueco: frente, dos laterales, delantera, trasera y fondo, sobre guías laterales. «Reparto»: proporciones de los frentes, de abajo arriba.',
-  ent: [{ k: 'hueco', n: 'Hueco', t: 'hueco' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
     { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
-  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
-    const piezas = [];
-    cadaUno([I.hueco, I.n, I.frente, I.hol], (h, n, tf, g) => {
+    return enHuecos(I, ctx, [I.n, I.frente, I.hol], (h, n, tf, g) => {
+      const piezas = [];
       n = Math.max(1, Math.round(n));
       const tcj = I.caja[0] || { mat: tf.mat, grosor: 16, canto: tf.canto }, tc = tcj.grosor, fg = 8, gl = +V.guia, t = tf.grosor;
       const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'interior' ? m.z0 : h.z + h.d;
@@ -383,12 +397,12 @@ comp('cajones', {
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, abre }));
         piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
       }
+      return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones
     });
-    return { piezas };
   },
 });
 comp('base', {
-  n: 'Base', cat: 'mueble', ico: '⊥', desc: 'Pone el mueble sobre un zócalo o sobre patas: lo sube la altura indicada y añade las piezas de la base. Conéctale el mueble entero (todas las piezas).',
+  n: 'Base', cat: 'mueble', ico: '⊥', desc: 'Pone el mueble sobre un zócalo o sobre patas: lo sube la altura indicada y añade las piezas de la base. Conéctale el mueble entero: la salida «Mueble» del último nodo de la cadena (o todas las piezas).',
   ent: [{ k: 'mueble', n: 'Mueble', t: 'piezas', multi: true, lista: true }, { k: 'tablero', n: 'Tablero zócalo', t: 'tablero' },
     { k: 'alto', n: 'Alto', t: 'num', def: 100 }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 40 }, { k: 'grueso', n: 'Grueso pata', t: 'num', def: 40 }],
   sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
@@ -511,6 +525,7 @@ function resumenDato(x) {
   if (x == null) return '—';
   if (typeof x === 'number') return fmt(x);
   if (x._t === 'tablero') return infoMat(x.mat).n + ' · ' + fmt(x.grosor) + ' mm';
+  if (x._t === 'mueble') return 'Mueble: ' + x.piezas.length + ' piezas, ' + x.huecos.length + ' hueco' + (x.huecos.length === 1 ? '' : 's') + ' libre' + (x.huecos.length === 1 ? '' : 's');
   if (x._t === 'hueco') return 'Hueco ' + fmt(x.w) + ' × ' + fmt(x.h) + ' × ' + fmt(x.d);
   if (x._t === 'pieza') return x.nombre + ' ' + medidasPieza(x).txt;
   return String(x);
@@ -526,18 +541,32 @@ function medidasPieza(p) {
 /* ===================== MOTOR: calcula el grafo de nodos ===================== */
 // RES[id] = { out: {salida: [datos]}, ent: {entrada: [datos]}, est: 'ok' | 'aviso' | 'error' | 'vacio', msg: [] }
 let RES = {}, MODELO = [], MODELO_ORIGEN = '';
-const compatible = (ts, te) => ts === te || ts === 'cualq' || te === 'cualq';
+// compatibilidad de tipos: un «mueble» (piezas + huecos) sirve donde se piden huecos o piezas
+const compatible = (ts, te) => ts === te || ts === 'cualq' || te === 'cualq' || (ts === 'mueble' && (te === 'hueco' || te === 'piezas'));
 const tipoDato = x => typeof x === 'number' ? 'num' : x && x._t === 'pieza' ? 'piezas' : x && x._t ? x._t : 'cualq';
+// la definición de un nodo: la del componente, o la del módulo que lleva dentro
+const cacheDefMod = new WeakMap();
+function defDe(n) {
+  if (!n) return null;
+  if (n.tipo !== 'modulo') return COMP[n.tipo];
+  const m = n.v && n.v.mod; if (!m) return null;
+  if (!cacheDefMod.has(m)) cacheDefMod.set(m, {
+    tipo: 'modulo', n: m.nombre || 'Módulo', cat: 'modulo', ico: '⬢', desc: 'Módulo: ' + (m.grafo.nodos.length) + ' nodos agrupados. Clic derecho → «Desagrupar» para verlos y cambiarlos.',
+    ent: m.ent.map(e => ({ k: e.k, n: e.n, t: e.t, def: e.def, lista: e.lista, multi: e.multi, opc: e.opc })), sal: m.sal.map(s => ({ k: s.k, n: s.n, t: s.t })), aj: [],
+    calc: (I, V, ctx) => calcModulo(m, I, ctx),
+  });
+  return cacheDefMod.get(m);
+}
 
-function ordenTopologico() {
-  const orden = [], estado = {}, enCiclo = new Set();
+function ordenTopologico(g) {
+  const orden = [], estado = {}, enCiclo = new Set(), porId = new Map(g.nodos.map(n => [n.id, n]));
   const visitar = n => {
     if (estado[n.id] === 2) return; if (estado[n.id] === 1) { enCiclo.add(n.id); return; }
     estado[n.id] = 1;
-    for (const c of G.cables) if (c.a[0] === n.id) { const m = nodoPorId(c.de[0]); if (m) visitar(m); }
+    for (const c of g.cables) if (c.a[0] === n.id) { const m = porId.get(c.de[0]); if (m) visitar(m); }
     estado[n.id] = 2; orden.push(n);
   };
-  G.nodos.forEach(visitar);
+  g.nodos.forEach(visitar);
   return { orden, enCiclo };
 }
 // ¿crearía un ciclo un cable de «de» a «a»? (si «de» ya depende de «a»)
@@ -555,17 +584,24 @@ function valorEnLinea(n, e) { // el valor escrito en el propio nodo (entrada sin
 }
 function valoresAjustes(n, def) { const V = {}; for (const a of def.aj) V[a.k] = n.v && n.v[a.k] !== undefined ? n.v[a.k] : a.def; return V; }
 
-function evaluarNodo(n) {
-  const def = COMP[n.tipo], R = { out: {}, ent: {}, est: 'ok', msg: [] };
-  RES[n.id] = R;
+// iny (para los módulos): { ent: {'nodo|entrada': [datos]}, desl: {nodo: [datos]} }
+function evaluarNodo(n, g, RES_, iny) {
+  const def = defDe(n), R = { out: {}, ent: {}, est: 'ok', msg: [] };
+  RES_[n.id] = R;
   if (!def) { R.est = 'error'; R.msg.push('Componente desconocido: ' + n.tipo); return; }
-  const I = {};
+  const I = { _previas: [] }, previas = new Set();
   for (const e of def.ent) {
-    const cs = G.cables.filter(c => c.a[0] === n.id && c.a[1] === e.k);
+    const cs = g.cables.filter(c => c.a[0] === n.id && c.a[1] === e.k), inyectado = iny && iny.ent[n.id + '|' + e.k];
     let vals;
-    if (cs.length) {
-      vals = [];
-      for (const c of cs) { const r = RES[c.de[0]]; if (r && r.out[c.de[1]]) vals = vals.concat(r.out[c.de[1]]); }
+    if (cs.length || inyectado) {
+      vals = inyectado ? inyectado.slice() : [];
+      for (const c of cs) { const r = RES_[c.de[0]]; if (r && r.out[c.de[1]]) vals = vals.concat(r.out[c.de[1]]); }
+      // un mueble que entra donde se piden huecos o piezas: se usan sus huecos (y sus piezas pasan de largo) o sus piezas
+      if (e.t === 'hueco' || e.t === 'piezas') vals = vals.flatMap(x => {
+        if (!x || x._t !== 'mueble') return [x];
+        if (e.t === 'hueco') { x.piezas.forEach(p => { if (!previas.has(p)) { previas.add(p); I._previas.push(p); } }); return x.huecos; }
+        return x.piezas;
+      });
       if (e.t !== 'cualq') {
         const bien = vals.filter(x => tipoDato(x) === e.t);
         if (bien.length < vals.length) R.msg.push(`«${e.n}» esperaba ${TIPOS[e.t].toLowerCase()} y le llega otra cosa`);
@@ -573,18 +609,26 @@ function evaluarNodo(n) {
       }
     } else vals = valorEnLinea(n, e);
     I[e.k] = vals; R.ent[e.k] = vals;
-    if (!vals.length && !e.opc && (cs.length || e.t === 'hueco' || e.t === 'piezas' || e.t === 'cualq')) R.falta = (R.falta || []).concat(e.n);
+    if (!vals.length && !e.opc && (cs.length || inyectado || e.t === 'hueco' || e.t === 'piezas' || e.t === 'cualq')) R.falta = (R.falta || []).concat(e.n);
   }
   if (R.falta && def.ent.length) {
+    // un mueble sin huecos libres sigue pasando sus piezas
     R.est = 'vacio'; R.msg.push('Falta: ' + R.falta.join(', '));
-    def.sal.forEach(s => R.out[s.k] = []); return;
+    def.sal.forEach(s => R.out[s.k] = s.t === 'mueble' && I._previas.length ? [{ _t: 'mueble', piezas: I._previas, huecos: [] }] : []);
+    return;
   }
   const ctx = { id: n.id, aviso: m => { if (!R.msg.includes(m)) R.msg.push(m); }, error: m => { throw new ErrorNodo(m); } };
   try {
-    const o = def.calc(I, valoresAjustes(n, def), ctx) || {};
+    const V = valoresAjustes(n, def);
+    if (n.tipo === 'deslizador' && iny && iny.desl[n.id]) V.valor = iny.desl[n.id][0];
+    let o = def.calc(I, V, ctx) || {};
+    if (n.tipo === 'deslizador' && iny && iny.desl[n.id]) o = { v: iny.desl[n.id].slice() };
+    // a cada pieza, su identificador y el camino de nodos por el que ha pasado (las que solo pasan de largo no cambian de camino)
+    const marcar = l => { let k = 0; return l.map(p => p && p._t === 'pieza' ? Object.assign({}, p, { id: n.id + '.' + (k++), ruta: previas.has(p) ? p.ruta : (p.ruta || []).concat(n.id) }) : p); };
     for (const s of def.sal) {
       let l = o[s.k] || [];
-      if (s.t === 'piezas' || s.t === 'cualq') { let k = 0; l = l.map(p => p && p._t === 'pieza' ? Object.assign({}, p, { id: n.id + '.' + (k++), ruta: (p.ruta || []).concat(n.id) }) : p); }
+      if (s.t === 'piezas' || s.t === 'cualq') l = marcar(l);
+      if (s.t === 'mueble') l = l.map(m => Object.assign({}, m, { piezas: marcar(m.piezas) }));
       R.out[s.k] = l;
     }
     if (R.msg.length) R.est = 'aviso';
@@ -595,26 +639,58 @@ function evaluarNodo(n) {
   }
 }
 class ErrorNodo extends Error { }
+function evaluarGrafo(g, iny) {
+  const R_ = {}, { orden, enCiclo } = ordenTopologico(g);
+  for (const n of orden) {
+    if (enCiclo.has(n.id)) { R_[n.id] = { out: {}, ent: {}, est: 'error', msg: ['El nodo está en un bucle'] }; continue; }
+    evaluarNodo(n, g, R_, iny);
+  }
+  return R_;
+}
+let profundidadModulo = 0;
+function calcModulo(m, I, ctx) {
+  if (profundidadModulo > 8) ctx.error('Demasiados módulos unos dentro de otros');
+  const iny = { ent: {}, desl: {} };
+  for (const e of m.ent) {
+    const v = I[e.k] || [];
+    if (e.desl) { if (v.length) iny.desl[e.desl] = v; }
+    else for (const [id, k] of e.a) iny.ent[id + '|' + k] = v;
+  }
+  profundidadModulo++;
+  let R_; try { R_ = evaluarGrafo(m.grafo, iny); } finally { profundidadModulo--; }
+  const malos = Object.entries(R_).filter(([, r]) => r.est === 'error').map(([id, r]) => { const n = m.grafo.nodos.find(x => x.id === id); return ((n && (n.nom || (defDe(n) || {}).n)) || id) + ': ' + r.msg[0]; });
+  if (malos.length) ctx.aviso('Dentro del módulo: ' + malos.join(' · '));
+  const o = {};
+  for (const s of m.sal) {
+    let l = (R_[s.de[0]] && R_[s.de[0]].out[s.de[1]]) || [];
+    // si el módulo recibe un mueble por una entrada de hueco, sus piezas siguen adelante
+    if (s.t === 'mueble' && I._previas.length) l = l.map(x => ({ ...x, piezas: I._previas.filter(p => !x.piezas.includes(p)).concat(x.piezas) }));
+    o[s.k] = l;
+  }
+  return o;
+}
 
 function recalcular() {
-  RES = {};
-  const { orden, enCiclo } = ordenTopologico();
-  for (const n of orden) {
-    if (enCiclo.has(n.id)) { RES[n.id] = { out: {}, ent: {}, est: 'error', msg: ['El nodo está en un bucle'] }; continue; }
-    evaluarNodo(n);
-  }
+  RES = evaluarGrafo(G);
   // el mueble: lo que llega a los nodos «Mueble»; si no hay, las piezas que no van a ningún sitio
   const salidas = G.nodos.filter(n => n.tipo === 'salida');
   if (salidas.length) { MODELO = [].concat(...salidas.map(n => (RES[n.id] && RES[n.id].ent.piezas) || [])); MODELO_ORIGEN = 'salida'; }
   else {
     MODELO = [];
-    for (const n of G.nodos) { const def = COMP[n.tipo]; if (!def) continue;
-      for (const s of def.sal) if (s.t === 'piezas' && !G.cables.some(c => c.de[0] === n.id && c.de[1] === s.k)) MODELO = MODELO.concat((RES[n.id] && RES[n.id].out[s.k]) || []); }
+    for (const n of G.nodos) {
+      const def = defDe(n); if (!def) continue;
+      const sal = def.sal.filter(s => s.t === 'piezas' || s.t === 'mueble'), libres = sal.filter(s => !G.cables.some(c => c.de[0] === n.id && c.de[1] === s.k));
+      if (!sal.length || libres.length < sal.length) continue; // si alguna de sus salidas de piezas ya va a otro nodo, el nodo no es el final
+      const s = libres.find(s => s.t === 'mueble') || libres[0], l = (RES[n.id] && RES[n.id].out[s.k]) || [];
+      MODELO = MODELO.concat(s.t === 'mueble' ? l.flatMap(x => x.piezas) : l);
+    }
     MODELO_ORIGEN = 'sueltas';
   }
 }
 // ¿pertenece la pieza a lo que ha calculado el nodo? (ha pasado por él)
 const piezaDeNodo = (p, id) => p.ruta && p.ruta.includes(id);
+// el nodo del lienzo que ha creado la pieza (si se creó dentro de un módulo, el módulo)
+const nodoDePieza = p => p.ruta && (p.ruta.find(id => nodoPorId(id)) || null);
 
 /* ===== 04_lienzo.js ===== */
 /* ===================== LIENZO DE NODOS (estilo Grasshopper) ===================== */
@@ -643,12 +719,13 @@ function construirLienzo() {
 }
 function opcionesDe(a) { return typeof a.ops === 'function' ? a.ops() : a.ops; }
 function elementoNodo(n) {
-  const def = COMP[n.tipo] || { n: n.tipo, ico: '?', cat: 'param', ent: [], sal: [], aj: [] };
+  const def = defDe(n) || { n: n.tipo, ico: '?', cat: 'param', ent: [], sal: [], aj: [] };
   n.v = n.v || {};
   const e = document.createElement('div');
   e.className = 'nodo c-' + def.cat + ' tipo-' + n.tipo; e.dataset.id = n.id;
   e.style.left = n.x + 'px'; e.style.top = n.y + 'px';
-  let h = `<div class="cab" title="${esc(def.desc || '')}"><span class="ico">${esc(def.ico)}</span><span class="tit">${esc(n.nom || def.n)}</span></div>`;
+  const plegable = def.aj.some(a => !a.oculto) || def.ent.some(p => p.t === 'num');
+  let h = `<div class="cab" title="${esc(def.desc || '')}"><span class="ico">${esc(def.ico)}</span><span class="tit">${esc(n.nom || def.n)}</span>${plegable ? `<button class="plegar" title="Plegar o desplegar los ajustes del nodo">${n.plegado ? '▸' : '▾'}</button>` : ''}</div>`;
   if (n.tipo === 'deslizador') {
     const V = valoresAjustes(n, def);
     h += `<div class="desl"><input type="range" min="${V.min}" max="${V.max}" step="${V.paso}" value="${V.valor}"><span class="valD" title="Doble clic: valor, mínimo, máximo y paso">${fmt(+V.valor)}</span>
@@ -658,8 +735,8 @@ function elementoNodo(n) {
   } else {
     h += '<div class="cuerpo"><div class="ents">';
     for (const p of def.ent) {
-      h += `<div class="ent" data-k="${p.k}"><i class="enchufe t-${p.t}" data-lado="e" data-k="${p.k}"></i><span class="etq">${esc(p.n)}</span>`;
-      if (p.t === 'num') h += `<input class="enl" data-k="${p.k}" type="text" spellcheck="false" value="${esc(n.v[p.k] ?? p.def)}">`;
+      h += `<div class="ent${['num', 'tablero'].includes(p.t) ? '' : ' esencial'}" data-k="${p.k}"><i class="enchufe t-${p.t}" data-lado="e" data-k="${p.k}"></i><span class="etq">${esc(p.n)}</span>`;
+      if (p.t === 'num') h += `<input class="enl" data-k="${p.k}" type="text" spellcheck="false" value="${esc(n.v[p.k] ?? p.def)}"${p.ph ? ` placeholder="${esc(p.ph)}"` : ''}>`;
       h += `<span class="valC"></span></div>`;
     }
     h += '</div><div class="sals">';
@@ -680,11 +757,14 @@ function elementoNodo(n) {
   h += '<div class="msg"></div>';
   e.innerHTML = h;
   if (seleccion.has(n.id)) e.classList.add('sel');
+  if (n.plegado) e.classList.add('plegado');
+  if (n.tipo === 'modulo') e.classList.add('c-modulo');
+  const bp = e.querySelector('.plegar'); if (bp) bp.addEventListener('click', ev => { ev.stopPropagation(); n.plegado = !n.plegado; e.classList.toggle('plegado', !!n.plegado); bp.textContent = n.plegado ? '▸' : '▾'; requestAnimationFrame(pintarCables); guardarDeshacer(); });
   // controles del nodo
   e.querySelectorAll('input.enl').forEach(inp => {
     inp.addEventListener('input', () => { n.v[inp.dataset.k] = inp.value; cambioValores(); });
     inp.addEventListener('change', () => guardarDeshacer());
-    inp.addEventListener('keydown', ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const x = parseFloat(inp.value.replace(',', '.')); if (isFinite(x) && !COMP[n.tipo].ent.find(p => p.k === inp.dataset.k).lista) { ev.preventDefault(); const d = (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1); inp.value = fmt(x + d).replace(',', '.'); n.v[inp.dataset.k] = inp.value; cambioValores(); guardarDeshacer(); } } });
+    inp.addEventListener('keydown', ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const x = parseFloat(inp.value.replace(',', '.')); if (isFinite(x) && !defDe(n).ent.find(p => p.k === inp.dataset.k).lista) { ev.preventDefault(); const d = (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1); inp.value = fmt(x + d).replace(',', '.'); n.v[inp.dataset.k] = inp.value; cambioValores(); guardarDeshacer(); } } });
   });
   e.querySelectorAll('[data-aj]').forEach(c => {
     c.addEventListener(c.tagName === 'SELECT' ? 'change' : 'input', () => { n.v[c.dataset.aj] = c.value; cambioValores(); if (c.tagName === 'SELECT') guardarDeshacer(); });
@@ -719,7 +799,8 @@ function editarDeslizador(n) {
   setTimeout(() => $('#dVal').select(), 30);
 }
 function renombrarNodo(n) {
-  const def = COMP[n.tipo];
+  if (n.tipo === 'modulo') return renombrarModulo(n);
+  const def = defDe(n);
   modal('Nombre del nodo', `<div class="form"><label>Nombre <input id="rNom" value="${esc(n.nom || '')}" placeholder="${esc(def.n)}"></label><p class="nota">Vacío: se queda con el nombre del componente («${esc(def.n)}»).</p></div>`,
     [{ txt: 'Cancelar' }, { txt: 'Aceptar', primario: true, fn: () => { n.nom = $('#rNom').value.trim() || undefined; construirLienzo(); guardarDeshacer(); } }], '340px');
   setTimeout(() => $('#rNom').select(), 30);
@@ -729,7 +810,7 @@ function renombrarNodo(n) {
 function actualizarNodos() {
   for (const n of G.nodos) {
     const e = mundo().querySelector(`.nodo[data-id="${n.id}"]`); if (!e) continue;
-    const def = COMP[n.tipo], R = RES[n.id] || { out: {}, ent: {}, est: 'ok', msg: [] };
+    const def = defDe(n), R = RES[n.id] || { out: {}, ent: {}, est: 'ok', msg: [] };
     e.classList.remove('est-ok', 'est-aviso', 'est-error', 'est-vacio'); e.classList.add('est-' + R.est);
     e.querySelector('.msg').textContent = R.msg.join(' · ');
     if (!def) continue;
@@ -764,7 +845,7 @@ function pintarCables() {
   const svg = $('#cables'); let h = '';
   for (const c of G.cables) {
     const a = posEnchufe(c.de[0], 's', c.de[1]), b = posEnchufe(c.a[0], 'e', c.a[1]); if (!a || !b) continue;
-    const def = COMP[(nodoPorId(c.de[0]) || {}).tipo], s = def && def.sal.find(x => x.k === c.de[1]), R = RES[c.de[0]], l = (R && R.out[c.de[1]]) || [];
+    const def = defDe(nodoPorId(c.de[0])), s = def && def.sal.find(x => x.k === c.de[1]), R = RES[c.de[0]], l = (R && R.out[c.de[1]]) || [];
     let t = s ? s.t : 'cualq'; if (t === 'cualq' && l.length) t = tipoDato(l[0]);
     const d = curva(a, b), cl = `cable t-${t}${l.length > 1 ? ' lista' : ''}${!l.length ? ' vacio' : ''}${cableSel === c.id ? ' sel' : ''}`;
     h += `<g class="${cl}" data-c="${c.id}"><path class="toque" d="${d}"/><path class="linea" d="${d}"/>${l.length > 1 ? `<path class="interior" d="${d}"/>` : ''}</g>`;
@@ -784,7 +865,7 @@ let desfaseNuevo = 0;
 function agregarEnCentro(tipo) { const p = centroVisible(); desfaseNuevo = (desfaseNuevo + 24) % 120; return agregarNodo(tipo, p.x + desfaseNuevo, p.y + desfaseNuevo); }
 function conectar(deId, deK, aId, aK, anadir) {
   const nd = nodoPorId(deId), na = nodoPorId(aId); if (!nd || !na) return false;
-  const s = COMP[nd.tipo].sal.find(x => x.k === deK), e = COMP[na.tipo].ent.find(x => x.k === aK);
+  const s = defDe(nd).sal.find(x => x.k === deK), e = defDe(na).ent.find(x => x.k === aK);
   if (!s || !e) return false;
   if (!compatible(s.t, e.t)) { aviso(`No se puede: la salida da ${TIPOS[s.t].toLowerCase()} y la entrada pide ${TIPOS[e.t].toLowerCase()}`); return false; }
   if (creaCiclo(deId, aId)) { aviso('No se puede: el cable haría un bucle'); return false; }
@@ -844,6 +925,7 @@ function iniciarLienzo() {
   L.addEventListener('pointerdown', ev => {
     const enc = ev.target.closest('.enchufe'), nodoE = ev.target.closest('.nodo'), cab = ev.target.closest('g.cable');
     cerrarMenus();
+    if (ev.target.closest('.herrLienzo,.leyenda')) return; // los botones del lienzo
     if (ev.button === 1 || ev.button === 2 || (ev.button === 0 && espacio)) { if (ev.button === 2 && nodoE) return; arrastre = { tipo: 'pan', x: ev.clientX, y: ev.clientY, vx: G.vista.x, vy: G.vista.y, movido: false }; L.setPointerCapture(ev.pointerId); ev.preventDefault(); return; }
     if (ev.button !== 0) return;
     if (enc) {
@@ -924,11 +1006,11 @@ function iniciarLienzo() {
   new ResizeObserver(() => pintarCables()).observe(L);
 }
 function marcarAptos(a) {
-  const nO = nodoPorId(a.id), def = COMP[nO.tipo], t = a.desde === 's' ? def.sal.find(x => x.k === a.k).t : def.ent.find(x => x.k === a.k).t;
+  const nO = nodoPorId(a.id), def = defDe(nO), t = a.desde === 's' ? def.sal.find(x => x.k === a.k).t : def.ent.find(x => x.k === a.k).t;
   a.t = t;
   mundo().querySelectorAll(`.enchufe[data-lado="${a.desde === 's' ? 'e' : 's'}"]`).forEach(e => {
     const id = e.closest('.nodo').dataset.id; if (id === a.id) return;
-    const d2 = COMP[nodoPorId(id).tipo], t2 = a.desde === 's' ? d2.ent.find(x => x.k === e.dataset.k).t : d2.sal.find(x => x.k === e.dataset.k).t;
+    const d2 = defDe(nodoPorId(id)), t2 = a.desde === 's' ? d2.ent.find(x => x.k === e.dataset.k).t : d2.sal.find(x => x.k === e.dataset.k).t;
     if (compatible(t, t2) && !(a.desde === 's' ? creaCiclo(a.id, id) : creaCiclo(id, a.id))) e.classList.add('apto');
   });
 }
@@ -952,7 +1034,7 @@ function moverCableTemp(ev) {
 function pistaEnchufe(ev) {
   const enc = ev.target.closest && ev.target.closest('.enchufe'), pista = $('#pista');
   if (!enc) { pista.style.display = 'none'; return; }
-  const id = enc.closest('.nodo').dataset.id, n = nodoPorId(id), def = COMP[n.tipo], R = RES[id] || { out: {}, ent: {} };
+  const id = enc.closest('.nodo').dataset.id, n = nodoPorId(id), def = defDe(n), R = RES[id] || { out: {}, ent: {} };
   const p = enc.dataset.lado === 's' ? def.sal.find(x => x.k === enc.dataset.k) : def.ent.find(x => x.k === enc.dataset.k);
   const l = (enc.dataset.lado === 's' ? R.out : R.ent)[enc.dataset.k] || [];
   let h = `<b>${esc(p.n)}</b> · ${TIPOS[p.t]}${p.lista ? ' (lista entera)' : ''}<br><span class="suave">${l.length} elemento${l.length === 1 ? '' : 's'}</span>`;
@@ -972,12 +1054,14 @@ function menuCtx(x, y, items) {
 }
 function menuNodo(ev, id) {
   if (!seleccion.has(id)) { seleccion.clear(); seleccion.add(id); marcarSeleccion(); }
-  const n = nodoPorId(id), def = COMP[n.tipo];
+  const n = nodoPorId(id), def = defDe(n);
   menuCtx(ev.clientX, ev.clientY, [
     ['✎ Cambiar el nombre…', () => renombrarNodo(n)],
     ['⧉ Duplicar (Ctrl+D)', () => { copiar(); pegar(); }],
     ['✂ Desconectar todo', () => { G.cables = G.cables.filter(c => c.de[0] !== id && c.a[0] !== id); todoCambiado(); guardarDeshacer(); }],
     ['🗑 Borrar (Supr)', borrarSeleccion], '-',
+    ...(seleccion.size > 1 ? [['⬢ Agrupar en un módulo', crearModulo]] : []),
+    ...(n.tipo === 'modulo' ? [['⬢ Desagrupar (ver los nodos de dentro)', () => desagruparModulo(id)], ['💾 Guardar en la biblioteca (pestaña Módulos)', () => guardarModuloEnBiblioteca(id)], ['⇩ Exportar el módulo (.modulo.json)', () => exportarModulo(id)], '-'] : []),
     ['? Qué hace «' + def.n + '»', () => modal(def.ico + ' ' + def.n, ayudaComponente(def), [{ txt: 'Cerrar' }], '520px')],
   ]);
 }
@@ -987,6 +1071,8 @@ function menuLienzo(ev) {
     ['＋ Añadir componente… (doble clic)', () => abrirBuscador(ev.clientX, ev.clientY)],
     ['📋 Pegar (Ctrl+V)', () => { if (!portapapeles) return aviso('No hay nada copiado'); const o = JSON.parse(portapapeles); const x0 = Math.min(...o.nodos.map(n => n.x)), y0 = Math.min(...o.nodos.map(n => n.y)); pegar(p.x - x0, p.y - y0); }],
     ['⤢ Encuadrar todo (F)', encuadrarLienzo],
+    ['⇶ Ordenar los nodos', ordenarNodos],
+    ['▸ Plegar o desplegar todos', plegarTodos],
   ]);
 }
 function ayudaComponente(def) {
@@ -1002,7 +1088,7 @@ function abrirBuscador(cx, cy, cableDesde) {
   document.body.appendChild(b);
   b.style.left = Math.min(cx, innerWidth - 330) + 'px'; b.style.top = Math.min(cy, innerHeight - 320) + 'px';
   const inp = b.querySelector('input'), res = b.querySelector('.res'); let lista = [], act = 0;
-  const tipoCable = cableDesde ? (cableDesde.t || COMP[nodoPorId(cableDesde.id).tipo].sal.find(x => x.k === cableDesde.k).t) : null;
+  const tipoCable = cableDesde ? (cableDesde.t || defDe(nodoPorId(cableDesde.id)).sal.find(x => x.k === cableDesde.k).t) : null;
   const pintar = () => {
     const q = inp.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), num = parseFloat(inp.value.replace(',', '.'));
     lista = [];
@@ -1012,14 +1098,19 @@ function abrirBuscador(cx, cy, cableDesde) {
       const txt = (d.n + ' ' + d.desc + ' ' + d.tipo).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
       if (!q || txt.includes(q)) lista.push({ tipo: d.tipo, txt: d.ico + ' ' + d.n, desc: d.desc, nombre: d.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') });
     }
+    for (const m of modulosDisponibles()) {
+      if (tipoCable && !m.ent.some(e => compatible(tipoCable, e.t))) continue;
+      const nm = m.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (!q || nm.includes(q) || 'modulo'.includes(q)) lista.push({ tipo: 'modulo', mod: m, txt: '⬢ ' + m.nombre, desc: 'Módulo · ' + m.ent.map(e => e.n).join(', '), nombre: nm });
+    }
     if (q) lista.sort((a, b) => (b.nombre && b.nombre.startsWith(q)) - (a.nombre && a.nombre.startsWith(q)));
     act = 0;
     res.innerHTML = lista.slice(0, 12).map((it, i) => `<div class="it${i === act ? ' act' : ''}" data-i="${i}"><b>${esc(it.txt)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}</div>`).join('') || '<div class="nada">Nada con ese nombre</div>';
   };
   const elegir = i => {
     const it = lista[i]; if (!it) return; cerrarBuscador();
-    const n = agregarNodo(it.tipo, p.x, p.y - 20, it.v);
-    if (cableDesde) { const e = COMP[it.tipo].ent.find(e => compatible(tipoCable, e.t)); if (e && conectar(cableDesde.id, cableDesde.k, n.id, e.k)) { todoCambiado(); guardarDeshacer(); } }
+    const n = it.mod ? agregarModulo(it.mod, p.x, p.y - 20) : agregarNodo(it.tipo, p.x, p.y - 20, it.v);
+    if (cableDesde) { const e = (it.mod ? defDe(n) : COMP[it.tipo]).ent.find(e => compatible(tipoCable, e.t)); if (e && conectar(cableDesde.id, cableDesde.k, n.id, e.k)) { todoCambiado(); guardarDeshacer(); } }
   };
   inp.addEventListener('input', pintar);
   inp.addEventListener('keydown', ev => {
@@ -1037,28 +1128,142 @@ function cerrarBuscador() { const b = $('#buscador'); if (b) b.remove(); documen
 /* ---------- cinta de componentes (arriba, como las pestañas de Grasshopper) ---------- */
 let pestanaCinta = 'mueble';
 function construirCinta() {
-  const c = $('#cinta');
+  const c = $('#cinta'), esMod = pestanaCinta === 'modulo';
+  const items = esMod ? modulosDisponibles().map((m, i) => ({ clave: 'm' + i, ico: '⬢', n: m.nombre, desc: 'Módulo con ' + m.grafo.nodos.length + ' nodos · entradas: ' + m.ent.map(e => e.n).join(', '), cat: 'modulo', mod: m, propio: i >= MODULOS_INCLUIDOS.length }))
+    : Object.values(COMP).filter(d => d.cat === pestanaCinta).map(d => ({ clave: d.tipo, ico: d.ico, n: d.n, desc: d.desc, cat: d.cat }));
   c.innerHTML = `<div class="pestanasCinta">${CATEGORIAS.map(([k, t]) => `<button data-cat="${k}" class="${k === pestanaCinta ? 'activo' : ''}">${t}</button>`).join('')}</div>
-    <div class="compsCinta">${Object.values(COMP).filter(d => d.cat === pestanaCinta).map(d => `<button class="comp c-${d.cat}" data-tipo="${d.tipo}" title="${esc(d.n + ': ' + d.desc)}"><span class="ico">${esc(d.ico)}</span><span>${esc(d.n)}</span></button>`).join('')}
-    <span class="pistaCinta">Clic o arrastra al lienzo · doble clic en el lienzo para buscar</span></div>`;
+    <div class="compsCinta">${items.map(d => `<button class="comp c-${d.cat}" data-clave="${esc(d.clave)}" title="${esc(d.n + ': ' + d.desc)}${d.propio ? ' · clic derecho: quitar de la biblioteca' : ''}"><span class="ico">${esc(d.ico)}</span><span>${esc(d.n)}</span></button>`).join('')}
+    ${esMod ? `<button id="bImpMod" title="Añadir un módulo guardado en un archivo .modulo.json">📂 Importar…</button><input type="file" id="fImpMod" accept=".json" hidden>
+      <span class="pistaCinta">Para hacer un módulo: selecciona varios nodos → clic derecho → «Agrupar en un módulo»</span>` : '<span class="pistaCinta">Clic o arrastra al lienzo · doble clic en el lienzo para buscar</span>'}</div>`;
   c.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { pestanaCinta = b.dataset.cat; construirCinta(); });
+  if (esMod) {
+    $('#bImpMod').onclick = () => $('#fImpMod').click();
+    $('#fImpMod').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { importarModulo(r.result); } catch (err) { aviso(err.message); } }; r.readAsText(f); };
+  }
   c.querySelectorAll('.comp').forEach(b => {
+    const it = items.find(x => x.clave === b.dataset.clave);
+    const poner = (x, y) => it.mod ? agregarModulo(it.mod, x, y) : agregarNodo(it.clave, x, y);
+    if (it.propio) b.addEventListener('contextmenu', ev => { ev.preventDefault(); menuCtx(ev.clientX, ev.clientY, [['🗑 Quitar «' + it.n + '» de la biblioteca', () => quitarDeBiblioteca(it.n)]]); });
     b.addEventListener('pointerdown', ev => {
       if (ev.button !== 0) return;
-      const tipo = b.dataset.tipo, x0 = ev.clientX, y0 = ev.clientY; let fantasma = null;
+      const x0 = ev.clientX, y0 = ev.clientY; let fantasma = null;
       const mv = e => {
-        if (!fantasma && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { fantasma = document.createElement('div'); fantasma.className = 'fantasmaComp'; fantasma.textContent = COMP[tipo].ico + ' ' + COMP[tipo].n; document.body.appendChild(fantasma); }
+        if (!fantasma && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { fantasma = document.createElement('div'); fantasma.className = 'fantasmaComp'; fantasma.textContent = it.ico + ' ' + it.n; document.body.appendChild(fantasma); }
         if (fantasma) { fantasma.style.left = e.clientX + 8 + 'px'; fantasma.style.top = e.clientY + 8 + 'px'; }
       };
       const up = e => {
         removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-        if (fantasma) { fantasma.remove(); const r = lienzo().getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = aMundo(e.clientX, e.clientY); agregarNodo(tipo, p.x - 20, p.y - 14); } }
-        else agregarEnCentro(tipo);
+        if (fantasma) { fantasma.remove(); const r = lienzo().getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = aMundo(e.clientX, e.clientY); poner(p.x - 20, p.y - 14); } }
+        else { const p = centroVisible(); desfaseNuevo = (desfaseNuevo + 24) % 120; poner(p.x + desfaseNuevo, p.y + desfaseNuevo); }
       };
       addEventListener('pointermove', mv); addEventListener('pointerup', up);
     });
   });
 }
+
+/* ===== 04b_ordenar_modulos.js ===== */
+/* ===================== ORDENAR NODOS, PLEGAR Y MÓDULOS ===================== */
+// Ordena los nodos en columnas de izquierda a derecha según el flujo de los cables (las notas no se mueven).
+function ordenarNodos(callado) {
+  const ns = G.nodos.filter(n => n.tipo !== 'nota'); if (!ns.length) return;
+  const prof = {}, pred = id => G.cables.filter(c => c.a[0] === id).map(c => c.de[0]);
+  const calc = (id, pila = new Set()) => { if (prof[id] != null) return prof[id]; if (pila.has(id)) return 0; pila.add(id); const p = pred(id); prof[id] = p.length ? Math.max(...p.map(q => calc(q, pila) + 1)) : 0; return prof[id]; };
+  ns.forEach(n => calc(n.id));
+  // los nodos sin entradas (parámetros) se pegan a la columna anterior a su primer uso
+  for (const n of ns) { const usos = G.cables.filter(c => c.de[0] === n.id).map(c => prof[c.a[0]]).filter(v => v != null); if (!pred(n.id).length && usos.length) prof[n.id] = Math.max(0, Math.min(...usos) - 1); }
+  const cols = []; ns.forEach(n => (cols[prof[n.id]] = cols[prof[n.id]] || []).push(n));
+  const tam = id => { const e = mundo().querySelector(`.nodo[data-id="${id}"]`); return e ? { w: e.offsetWidth, h: e.offsetHeight } : { w: 200, h: 120 }; };
+  const y0 = Math.min(...ns.map(n => n.y)), x0 = Math.min(...ns.map(n => n.x)), yNueva = {};
+  let x = x0;
+  cols.forEach(col => {
+    if (!col) return;
+    // orden en la columna: media de la altura de los nodos de los que vienen sus cables (baricentro)
+    col.forEach(n => { const p = pred(n.id).filter(id => yNueva[id] != null); n._b = p.length ? p.reduce((a, id) => a + yNueva[id], 0) / p.length : n.y; });
+    col.sort((a, b) => a._b - b._b);
+    let y = y0, w = 0;
+    for (const n of col) { const t = tam(n.id); n.x = Math.round(x); n.y = Math.round(y); yNueva[n.id] = y + t.h / 2; y += t.h + 26; w = Math.max(w, t.w); delete n._b; }
+    x += w + 70;
+  });
+  construirLienzo(); if (!callado) guardarDeshacer(); setTimeout(encuadrarLienzo, 30);
+}
+function plegarTodos() {
+  const plegar = G.nodos.some(n => !n.plegado);
+  G.nodos.forEach(n => n.plegado = plegar);
+  construirLienzo(); guardarDeshacer();
+  aviso(plegar ? 'Nodos plegados: solo se ven los enchufes (▸ en cada nodo para abrirlo)' : 'Nodos desplegados');
+}
+
+/* ---------- módulos (como los «clusters» de Grasshopper) ----------
+   mod = { nombre, grafo: {nodos, cables}, ent: [{k, n, t, def, a: [[nodo, entrada]…]} | {k, n, t:'num', def, desl: nodo}], sal: [{k, n, t, de: [nodo, salida]}] } */
+function crearModulo() {
+  const S = new Set([...seleccion].filter(id => { const n = nodoPorId(id); return n && n.tipo !== 'salida'; }));
+  if (S.size < 2) return aviso('Selecciona al menos dos nodos (con un marco o con Mayús + clic) para hacer un módulo');
+  const dentro = G.nodos.filter(n => S.has(n.id)), cIn = G.cables.filter(c => S.has(c.de[0]) && S.has(c.a[0]));
+  const entran = G.cables.filter(c => !S.has(c.de[0]) && S.has(c.a[0])), salen = G.cables.filter(c => S.has(c.de[0]) && !S.has(c.a[0]));
+  const ent = [], sal = [], usado = new Set();
+  const clave = base => { let k = base.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'e', i = 1, r = k; while (usado.has(r)) r = k + (++i); usado.add(r); return r; };
+  // entradas: los deslizadores de dentro (con su valor) y los cables que llegan de fuera
+  for (const n of dentro.filter(n => n.tipo === 'deslizador').sort((a, b) => a.y - b.y)) ent.push({ k: clave(n.nom || 'valor'), n: n.nom || 'Valor', t: 'num', def: String(n.v.valor ?? 0), desl: n.id });
+  const grupos = new Map();
+  for (const c of entran) { const kk = c.de.join('|'); if (!grupos.has(kk)) grupos.set(kk, { de: c.de, a: [] }); grupos.get(kk).a.push(c.a); }
+  for (const g of grupos.values()) {
+    const n0 = nodoPorId(g.a[0][0]), e0 = defDe(n0).ent.find(e => e.k === g.a[0][1]), src = nodoPorId(g.de[0]);
+    const nom = e0.t === 'num' && src.nom ? src.nom : e0.n;
+    g.k = clave(nom); ent.push({ k: g.k, n: nom, t: e0.t, a: g.a, lista: e0.lista, multi: e0.multi, opc: e0.opc, def: e0.def });
+  }
+  // salidas: lo que sale hacia fuera; si nada sale, el último mueble (o las últimas piezas)
+  const gs = new Map();
+  for (const c of salen) { const kk = c.de.join('|'); if (!gs.has(kk)) gs.set(kk, { de: c.de, a: [] }); gs.get(kk).a.push(c.a); }
+  if (!gs.size) for (const n of dentro) { const d = defDe(n), s = d.sal.find(s => s.t === 'mueble') || d.sal.find(s => s.t === 'piezas'); if (s && !cIn.some(c => c.de[0] === n.id && (d.sal.filter(x => x.t === 'mueble' || x.t === 'piezas').some(x => x.k === c.de[1])))) gs.set(n.id + '|' + s.k, { de: [n.id, s.k], a: [] }); }
+  for (const g of gs.values()) { const n = nodoPorId(g.de[0]), s = defDe(n).sal.find(x => x.k === g.de[1]); g.k = clave(s.n); sal.push({ k: g.k, n: s.n, t: s.t, de: g.de }); }
+  if (!sal.length) return aviso('El módulo no tendría ninguna salida');
+  const mx = Math.min(...dentro.map(n => n.x)), my = Math.min(...dentro.map(n => n.y));
+  const mod = { nombre: 'Módulo', grafo: JSON.parse(JSON.stringify({ nodos: dentro.map(n => ({ ...n, x: n.x - mx, y: n.y - my })), cables: cIn })), ent, sal };
+  const nm = { id: nuevoId(), tipo: 'modulo', x: mx, y: my, v: { mod } };
+  G.nodos = G.nodos.filter(n => !S.has(n.id)).concat(nm);
+  G.cables = G.cables.filter(c => !S.has(c.de[0]) && !S.has(c.a[0]));
+  for (const g of grupos.values()) G.cables.push({ id: 'c' + (G.sig++), de: g.de, a: [nm.id, g.k] });
+  for (const g of gs.values()) for (const a of g.a) G.cables.push({ id: 'c' + (G.sig++), de: [nm.id, g.k], a });
+  seleccion.clear(); seleccion.add(nm.id); todoCambiado(); guardarDeshacer();
+  renombrarModulo(nm);
+}
+function renombrarModulo(n) {
+  modal('Nombre del módulo', `<div class="form"><label>Nombre <input id="rMod" value="${esc(n.v.mod.nombre)}"></label></div><p class="nota">Entradas: ${n.v.mod.ent.map(e => esc(e.n)).join(', ') || 'ninguna'}. Salidas: ${n.v.mod.sal.map(e => esc(e.n)).join(', ')}.</p>`,
+    [{ txt: 'Aceptar', primario: true, fn: () => { n.v.mod = Object.assign({}, n.v.mod, { nombre: $('#rMod').value.trim() || 'Módulo' }); construirLienzo(); guardarDeshacer(); } }], '380px');
+  setTimeout(() => $('#rMod') && $('#rMod').select(), 30);
+}
+function desagruparModulo(id) {
+  const m = nodoPorId(id); if (!m || m.tipo !== 'modulo') return;
+  const mod = m.v.mod, mapa = {};
+  seleccion.clear();
+  for (const n of mod.grafo.nodos) { const nid = nuevoId(); mapa[n.id] = nid; G.nodos.push(Object.assign(JSON.parse(JSON.stringify(n)), { id: nid, x: m.x + n.x, y: m.y + n.y })); seleccion.add(nid); }
+  for (const c of mod.grafo.cables) G.cables.push({ id: 'c' + (G.sig++), de: [mapa[c.de[0]], c.de[1]], a: [mapa[c.a[0]], c.a[1]] });
+  for (const e of mod.ent) {
+    const fuera = G.cables.filter(c => c.a[0] === id && c.a[1] === e.k);
+    if (e.desl) { const d = nodoPorId(mapa[e.desl]); if (m.v[e.k] !== undefined) d.v.valor = +String(m.v[e.k]).replace(',', '.') || d.v.valor; continue; }
+    for (const c of fuera) for (const [nid, k] of e.a) G.cables.push({ id: 'c' + (G.sig++), de: c.de, a: [mapa[nid], k] });
+  }
+  for (const s of mod.sal) for (const c of G.cables.filter(c => c.de[0] === id && c.de[1] === s.k)) G.cables.push({ id: 'c' + (G.sig++), de: [mapa[s.de[0]], s.de[1]], a: c.a });
+  G.nodos = G.nodos.filter(n => n.id !== id); G.cables = G.cables.filter(c => c.de[0] !== id && c.a[0] !== id);
+  todoCambiado(); guardarDeshacer();
+}
+// biblioteca de módulos (en este navegador) y archivos .modulo.json
+function bibliotecaModulos() { try { return JSON.parse(localStorage.getItem('mueblesNodos.modulos') || '[]'); } catch (e) { return []; } }
+function guardarBiblioteca(l) { try { localStorage.setItem('mueblesNodos.modulos', JSON.stringify(l)); } catch (e) { aviso('No se pudo guardar la biblioteca en el navegador'); } }
+function modulosDisponibles() { return MODULOS_INCLUIDOS.concat(bibliotecaModulos()); }
+function guardarModuloEnBiblioteca(id) {
+  const n = nodoPorId(id), l = bibliotecaModulos(), mod = JSON.parse(JSON.stringify(n.v.mod)), i = l.findIndex(x => x.nombre === mod.nombre);
+  if (i >= 0) l[i] = mod; else l.push(mod);
+  guardarBiblioteca(l); pestanaCinta = 'modulo'; construirCinta(); aviso('«' + mod.nombre + '» guardado en la pestaña Módulos');
+}
+function exportarModulo(id) { const n = nodoPorId(id); descargar((n.v.mod.nombre || 'modulo').replace(/[\\/:*?"<>|]+/g, '_') + '.modulo.json', JSON.stringify({ app: 'Muebles por Nodos', tipo: 'modulo', mod: n.v.mod }, null, 1), 'application/json'); }
+function importarModulo(txt) {
+  const o = JSON.parse(txt); if (o.tipo !== 'modulo' || !o.mod || !o.mod.grafo) throw new Error('No es un módulo de Muebles por Nodos');
+  const l = bibliotecaModulos(), i = l.findIndex(x => x.nombre === o.mod.nombre); if (i >= 0) l[i] = o.mod; else l.push(o.mod);
+  guardarBiblioteca(l); pestanaCinta = 'modulo'; construirCinta(); aviso('Módulo «' + o.mod.nombre + '» añadido a la biblioteca');
+}
+function quitarDeBiblioteca(nombre) { guardarBiblioteca(bibliotecaModulos().filter(m => m.nombre !== nombre)); construirCinta(); }
+function agregarModulo(mod, x, y) { return agregarNodo('modulo', x, y, { mod: JSON.parse(JSON.stringify(mod)) }); }
 
 /* ===== 05_tres.js ===== */
 /* ===================== VISTA 3D ===================== */
@@ -1091,14 +1296,14 @@ function iniciar3D() {
   cv.addEventListener('pointerup', e => {
     if (!abajo || Math.hypot(e.clientX - abajo.x, e.clientY - abajo.y) > 4 || e.button !== 0) return;
     const p = piezaBajo(e);
-    if (p) { seleccion.clear(); seleccion.add(p.ruta[0]); cableSel = null; marcarSeleccion(); irANodo(p.ruta[0]); infoPieza(p); }
+    if (p) { const id = nodoDePieza(p); seleccion.clear(); if (id) seleccion.add(id); cableSel = null; marcarSeleccion(); if (id) irANodo(id); infoPieza(p); }
     else { seleccion.clear(); marcarSeleccion(); $('#info3d').textContent = ''; }
   });
   cv.addEventListener('pointermove', e => { if (e.buttons) return; const p = piezaBajo(e); cv.style.cursor = p ? 'pointer' : ''; $('#pista3d').style.display = p ? 'block' : 'none'; if (p) { const pi = $('#pista3d'); pi.textContent = p.nombre + ' · ' + medidasPieza(p).txt + ' · ' + infoMat(p.mat).n; const r = cv.getBoundingClientRect(); pi.style.left = (e.clientX - r.left + 14) + 'px'; pi.style.top = (e.clientY - r.top + 14) + 'px'; } });
   cv.addEventListener('pointerleave', () => { $('#pista3d').style.display = 'none'; });
   aplicarTema3D(); redimensionar3D();
 }
-function infoPieza(p) { $('#info3d').textContent = `${p.nombre} · ${medidasPieza(p).txt} mm · ${infoMat(p.mat).n} · nodo «${(nodoPorId(p.ruta[0]) || {}).nom || COMP[(nodoPorId(p.ruta[0]) || {}).tipo]?.n || ''}»`; }
+function infoPieza(p) { $('#info3d').textContent = `${p.nombre} · ${medidasPieza(p).txt} mm · ${infoMat(p.mat).n} · nodo «${(nodoPorId(nodoDePieza(p)) || {}).nom || (defDe(nodoPorId(nodoDePieza(p))) || {}).n || ''}»`; }
 const ray = new (window.THREE ? THREE.Raycaster : Object)();
 function piezaBajo(e) {
   if (!contexto3D) return null;
@@ -1617,7 +1822,7 @@ function guardarJSON() { descargar(nombreArchivo() + '.muebles.json', JSON.strin
 function abrirJSON(txt) {
   const o = JSON.parse(txt);
   if (o.app !== 'Muebles por Nodos' || !Array.isArray(o.nodos)) throw new Error('No es un archivo de Muebles por Nodos');
-  const desconocidos = o.nodos.filter(n => !COMP[n.tipo]).map(n => n.tipo);
+  const desconocidos = o.nodos.filter(n => !COMP[n.tipo] && n.tipo !== 'modulo').map(n => n.tipo);
   G = Object.assign(grafoVacio(), o); seleccion.clear(); cableSel = null;
   $('#nombre').value = G.nombre || '';
   todoCambiado(); reiniciarDeshacer(); guardarLocal(); setTimeout(encuadrarLienzo, 30); setTimeout(() => vista3D('iso'), 60);
@@ -1841,94 +2046,121 @@ function exportar(tipo) {
 }
 
 /* ===== 08_ejemplos.js ===== */
-/* ===================== EJEMPLOS (muebles tipo caja hechos con nodos) ===================== */
+/* ===================== EJEMPLOS (muebles tipo caja hechos con nodos) =====================
+   Los muebles se hacen «en cadena»: la salida Mueble de cada nodo (piezas + huecos libres) entra en el siguiente. */
 function grafoEjemplo(nombre, f) {
   const g = grafoVacio(); g.nombre = nombre;
-  const N = (tipo, x, y, v, nom) => { const n = { id: 'n' + (g.sig++), tipo, x: Math.round(x * 1.15), y: Math.round(y * 1.1), v: v || {} }; if (nom) n.nom = nom; g.nodos.push(n); return n.id; };
+  const N = (tipo, x, y, v, nom) => { const n = { id: 'n' + (g.sig++), tipo, x: Math.round(x * 1.1), y: Math.round(y * 1.1), v: v || {} }; if (nom) n.nom = nom; g.nodos.push(n); return n.id; };
   const C = (de, sk, a, ek) => g.cables.push({ id: 'c' + (g.sig++), de: [de, sk], a: [a, ek] });
   const D = (nom, valor, min, max, x, y, paso = 1) => N('deslizador', x, y, { valor, min, max, paso }, nom);
-  f(N, C, D);
+  const r = f(N, C, D); if (r) g._sal = r;
   return g;
 }
+// un módulo hecho con nodos: sus deslizadores son las entradas; f devuelve [nodo, salida] del mueble que da
+function moduloEjemplo(nombre, f) {
+  const g = grafoEjemplo(nombre, f);
+  return { nombre, grafo: { nodos: g.nodos, cables: g.cables }, ent: g.nodos.filter(n => n.tipo === 'deslizador').map(n => ({ k: n.nom.toLowerCase().replace(/[^a-z]/g, ''), n: n.nom, t: 'num', def: String(n.v.valor), desl: n.id })),
+    sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble', de: g._sal }] };
+}
+const MODULOS_INCLUIDOS = [
+  moduloEjemplo('Bajo de cocina con puerta', (N, C, D) => {
+    const an = D('Ancho', 600, 300, 1000, 0, 0), al = D('Alto', 720, 500, 900, 0, 70), fo = D('Fondo', 560, 300, 650, 0, 140);
+    const tb = N('tablero', 0, 230, { mat: 'melamina_blanca' }, 'Cuerpo'), tp = N('tablero', 0, 330, { mat: 'lacado_azul', canto: '0' }, 'Puerta');
+    const caja = N('caja', 260, 0, { montaje: 'tapas' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+    const pu = N('puertas', 520, 0, { num: '1i', tir: 'barra', tirMat: 'aluminio' }); C(caja, 'mueble', pu, 'hueco'); C(tp, 't', pu, 'tablero');
+    const ba = N('baldas', 780, 0, { n: 1 }); C(pu, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero'); // la balda, detrás de la puerta
+    return [ba, 'mueble'];
+  }),
+  moduloEjemplo('Cajonera de cocina', (N, C, D) => {
+    const an = D('Ancho', 600, 300, 1000, 0, 0), nc = D('Cajones', 3, 1, 5, 0, 70);
+    const tb = N('tablero', 0, 160, { mat: 'melamina_blanca' }, 'Cuerpo'), tp = N('tablero', 0, 260, { mat: 'lacado_azul', canto: '0' }, 'Frentes');
+    const caja = N('caja', 260, 0, { montaje: 'tapas', alto: 720, fondo: 560 }); C(an, 'v', caja, 'ancho'); C(tb, 't', caja, 'tablero');
+    const cj = N('cajones', 520, 0, { tir: 'barra', tirMat: 'aluminio' }); C(caja, 'mueble', cj, 'hueco'); C(nc, 'v', cj, 'n'); C(tp, 't', cj, 'frente');
+    return [cj, 'mueble'];
+  }),
+];
+
 const EJEMPLOS = [
-  { clave: 'estanteria', nombre: 'Estantería', desc: 'Caja de melamina blanca con baldas repartidas y zócalo. Lo más sencillo: medidas → caja → baldas → base.',
+  { clave: 'estanteria', nombre: 'Estantería', desc: 'Lo más sencillo, en cadena: medidas → caja → baldas → zócalo → mueble.',
     g: () => grafoEjemplo('Estantería', (N, C, D) => {
       const an = D('Ancho', 800, 300, 2000, 0, 0), al = D('Alto', 1800, 400, 2600, 0, 70), fo = D('Fondo', 300, 150, 700, 0, 140), nb = D('Baldas', 4, 0, 10, 0, 230);
       const tb = N('tablero', 0, 320, { mat: 'melamina_blanca', canto: '1' });
-      const caja = N('caja', 280, 20, { montaje: 'laterales', tras: 'clavada' });
+      const caja = N('caja', 260, 20, { montaje: 'laterales', tras: 'clavada' });
       C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
-      const ba = N('baldas', 560, 150, { tipo: 'movil', retr: 10 }); C(caja, 'hueco', ba, 'hueco'); C(nb, 'v', ba, 'n'); C(tb, 't', ba, 'tablero');
-      const un = N('unir', 820, 40); C(caja, 'piezas', un, 'a'); C(ba, 'piezas', un, 'b');
-      const bs = N('base', 1020, 40, { tipo: 'zocalo', alto: 70, retr: 20 }); C(un, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1290, 60); C(bs, 'piezas', sa, 'piezas');
-      N('nota', 280, 330, { texto: 'Mueve los deslizadores: todo se recalcula.\nLas baldas se reparten en el hueco que da la caja.' });
+      const ba = N('baldas', 520, 20, { tipo: 'movil', retr: 10 }); C(caja, 'mueble', ba, 'hueco'); C(nb, 'v', ba, 'n'); C(tb, 't', ba, 'tablero');
+      const bs = N('base', 780, 20, { tipo: 'zocalo', alto: 70, retr: 20 }); C(ba, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 1040, 40); C(bs, 'piezas', sa, 'piezas');
+      N('nota', 260, 330, { texto: 'Mueve los deslizadores: todo se recalcula.\nEl cable verde (Mueble) lleva las piezas y los huecos libres de nodo en nodo.' });
     }) },
-  { clave: 'comoda', nombre: 'Cómoda de tres cajones', desc: 'Nogal: tres cajones con el de abajo más alto (reparto 1.3, 1.1, 1), sobre patas redondas.',
+  { clave: 'comoda', nombre: 'Cómoda de tres cajones', desc: 'Nogal: tres cajones con el de abajo más alto (reparto 1.3, 1.1, 1), cajones de haya, sobre patas redondas.',
     g: () => grafoEjemplo('Cómoda de tres cajones', (N, C, D) => {
       const an = D('Ancho', 800, 400, 1600, 0, 0), al = D('Alto', 760, 400, 1400, 0, 70), fo = D('Fondo', 450, 300, 650, 0, 140);
       const tb = N('tablero', 0, 230, { mat: 'nogal', canto: '1' }, 'Nogal 19');
-      const caja = N('caja', 280, 20, { montaje: 'tapas', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
-      const tc = N('tablero', 280, 330, { mat: 'haya', canto: '0', grosor: 15 }, 'Cajón: haya 15');
-      const nu = N('numeros', 280, 450, { texto: '1.3, 1.1, 1' }, 'Reparto');
-      const cj = N('cajones', 560, 90, { montaje: 'exterior', tir: 'barra', tirMat: 'laton', n: 3, hol: 3 }); C(caja, 'hueco', cj, 'hueco'); C(tb, 't', cj, 'frente'); C(tc, 't', cj, 'caja'); C(nu, 'v', cj, 'reparto');
-      const un = N('unir', 840, 40); C(caja, 'piezas', un, 'a'); C(cj, 'piezas', un, 'b');
-      const bs = N('base', 1040, 40, { tipo: 'redondas', alto: 160, retr: 35, grueso: 38, matPata: 'tablero' }); C(un, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1310, 60); C(bs, 'piezas', sa, 'piezas');
+      const caja = N('caja', 260, 20, { montaje: 'tapas', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+      const tc = N('tablero', 260, 330, { mat: 'haya', canto: '0', grosor: 15 }, 'Cajón: haya 15');
+      const nu = N('numeros', 260, 450, { texto: '1.3, 1.1, 1' }, 'Reparto');
+      const cj = N('cajones', 520, 20, { montaje: 'exterior', tir: 'barra', tirMat: 'laton', n: 3, hol: 3 }); C(caja, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente'); C(tc, 't', cj, 'caja'); C(nu, 'v', cj, 'reparto');
+      const bs = N('base', 800, 20, { tipo: 'redondas', alto: 160, retr: 35, grueso: 38, matPata: 'tablero' }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 1060, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'aparador', nombre: 'Aparador: puertas y cajones', desc: 'Roble. Una división reparte el hueco en dos (2:1); el nodo «Elemento» saca cada hueco: a la izquierda dos puertas con balda, a la derecha tres cajones.',
+  { clave: 'aparador', nombre: 'Aparador: puertas y cajones', desc: 'Roble. Una división reparte el hueco (2:1); con «En huecos» cada nodo elige dónde trabaja: puertas en el 0, cajones en el 1 y una balda detrás de las puertas.',
     g: () => grafoEjemplo('Aparador', (N, C, D) => {
       const an = D('Ancho', 1500, 800, 2400, 0, 0), al = D('Alto', 720, 400, 1200, 0, 70), fo = D('Fondo', 450, 300, 650, 0, 140);
       const tb = N('tablero', 0, 230, { mat: 'roble', canto: '1' }, 'Roble 19');
-      const caja = N('caja', 280, 20, { montaje: 'tapas', tras: 'clavada' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
-      const dv = N('divisiones', 560, 20, { n: 1, reparto: '2, 1' }); C(caja, 'hueco', dv, 'hueco'); C(tb, 't', dv, 'tablero');
-      const e0 = N('elemento', 820, 20, { i: 0 }, 'Hueco izquierdo'), e1 = N('elemento', 820, 300, { i: 1 }, 'Hueco derecho');
-      C(dv, 'huecos', e0, 'lista'); C(dv, 'huecos', e1, 'lista');
-      const ba = N('baldas', 1060, -170, { n: 1, retr: 20 }); C(e0, 'e', ba, 'hueco'); C(tb, 't', ba, 'tablero');
-      const pu = N('puertas', 1060, 80, { num: '2', montaje: 'exterior', tir: 'barra', tirMat: 'metal_negro' }); C(e0, 'e', pu, 'hueco'); C(tb, 't', pu, 'tablero');
-      const cj = N('cajones', 1060, 330, { n: 3, tir: 'barra', tirMat: 'metal_negro' }); C(e1, 'e', cj, 'hueco'); C(tb, 't', cj, 'frente');
-      const un = N('unir', 1340, 60); C(caja, 'piezas', un, 'a'); C(dv, 'piezas', un, 'a'); C(ba, 'piezas', un, 'b'); C(pu, 'piezas', un, 'c'); C(cj, 'piezas', un, 'd');
-      const bs = N('base', 1540, 60, { tipo: 'metal', alto: 180, retr: 40, grueso: 22, matPata: 'metal_negro' }); C(un, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1810, 80); C(bs, 'piezas', sa, 'piezas');
+      const caja = N('caja', 260, 20, { montaje: 'tapas', tras: 'clavada' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+      const dv = N('divisiones', 520, 20, { n: 1, reparto: '2, 1' }); C(caja, 'mueble', dv, 'hueco'); C(tb, 't', dv, 'tablero');
+      const pu = N('puertas', 780, 20, { en: '0', num: '2', montaje: 'exterior', tir: 'barra', tirMat: 'metal_negro' }); C(dv, 'mueble', pu, 'hueco'); C(tb, 't', pu, 'tablero');
+      const cj = N('cajones', 1040, 20, { en: '1', n: 3, tir: 'barra', tirMat: 'metal_negro' }); C(pu, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente');
+      const ba = N('baldas', 1300, 20, { en: '0', n: 1, retr: 20 }); C(cj, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero');
+      const bs = N('base', 1560, 20, { tipo: 'metal', alto: 180, retr: 40, grueso: 22, matPata: 'metal_negro' }); C(ba, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 1820, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'mesita', nombre: 'Mesita de noche', desc: 'Lacado verde con patas de roble: una balda parte el hueco en dos; arriba un cajón y abajo queda abierto.',
+  { clave: 'mesita', nombre: 'Mesita de noche', desc: 'Lacado verde con patas de roble: una balda parte el hueco en dos; arriba (hueco 1) un cajón y abajo queda abierto.',
     g: () => grafoEjemplo('Mesita de noche', (N, C, D) => {
       const an = D('Ancho', 450, 300, 700, 0, 0), al = D('Alto', 420, 250, 700, 0, 70), fo = D('Fondo', 380, 250, 500, 0, 140);
       const tb = N('tablero', 0, 230, { mat: 'lacado_salvia', canto: '0' }, 'Lacado 19');
-      const caja = N('caja', 280, 20, { montaje: 'tapas', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
-      const ba = N('baldas', 560, 20, { n: 1, reparto: '1.2, 1' }); C(caja, 'hueco', ba, 'hueco'); C(tb, 't', ba, 'tablero');
-      const e1 = N('elemento', 820, 140, { i: 1 }, 'Hueco de arriba'); C(ba, 'huecos', e1, 'lista');
-      const cj = N('cajones', 1060, 140, { n: 1, tir: 'pomo', tirMat: 'laton', montaje: 'interior' }); C(e1, 'e', cj, 'hueco'); C(tb, 't', cj, 'frente');
-      const un = N('unir', 1340, 20); C(caja, 'piezas', un, 'a'); C(ba, 'piezas', un, 'b'); C(cj, 'piezas', un, 'c');
-      const bs = N('base', 1540, 20, { tipo: 'patas', alto: 200, retr: 15, grueso: 32, matPata: 'roble' }); C(un, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1810, 40); C(bs, 'piezas', sa, 'piezas');
+      const caja = N('caja', 260, 20, { montaje: 'tapas', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+      const ba = N('baldas', 520, 20, { n: 1, reparto: '1.2, 1' }); C(caja, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero');
+      const cj = N('cajones', 780, 20, { en: '1', n: 1, tir: 'pomo', tirMat: 'laton', montaje: 'interior' }); C(ba, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente');
+      const bs = N('base', 1040, 20, { tipo: 'patas', alto: 200, retr: 15, grueso: 32, matPata: 'roble' }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 1300, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'cocina', nombre: 'Muebles bajos de cocina', desc: 'Un módulo de 600 con puerta y balda, copiado tres veces con «Serie» y «Mover», sobre zócalo y con encimera de roble.',
+  { clave: 'cocina', nombre: 'Muebles bajos de cocina', desc: 'Un módulo de 600 con puerta y balda, copiado con «Serie» y «Mover», sobre zócalo y con encimera de roble.',
     g: () => grafoEjemplo('Muebles bajos de cocina', (N, C, D) => {
       const an = D('Ancho módulo', 600, 300, 1000, 0, 0), nm = D('Módulos', 3, 1, 6, 0, 70);
       const tb = N('tablero', 0, 160, { mat: 'melamina_blanca', canto: '1' }, 'Cuerpo blanco'), tp = N('tablero', 0, 280, { mat: 'lacado_azul', canto: '0' }, 'Puertas lacadas');
-      const caja = N('caja', 280, 0, { montaje: 'tapas', tras: 'clavada', alto: 720, fondo: 560 }); C(an, 'v', caja, 'ancho'); C(tb, 't', caja, 'tablero');
-      const ba = N('baldas', 560, -40, { n: 1 }); C(caja, 'hueco', ba, 'hueco'); C(tb, 't', ba, 'tablero');
-      const pu = N('puertas', 560, 230, { num: '1i', tir: 'barra', tirMat: 'aluminio' }); C(caja, 'hueco', pu, 'hueco'); C(tp, 't', pu, 'tablero');
-      const un = N('unir', 840, 40); C(caja, 'piezas', un, 'a'); C(ba, 'piezas', un, 'b'); C(pu, 'piezas', un, 'c');
-      const se = N('serie', 840, 250, { inicio: 0 }); C(an, 'v', se, 'paso'); C(nm, 'v', se, 'n');
-      const mv = N('mover', 1080, 80); C(un, 'piezas', mv, 'piezas'); C(se, 'v', mv, 'x');
-      const bs = N('base', 1320, 40, { tipo: 'zocalo', alto: 100, retr: 50 }); C(mv, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const te = N('tablero', 1320, 330, { mat: 'roble', canto: '0', grosor: 30 }, 'Encimera roble 30');
-      const en = N('encimera', 1580, 60, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
-      const sa = N('salida', 1850, 80); C(en, 'piezas', sa, 'piezas');
+      const caja = N('caja', 260, 0, { montaje: 'tapas', tras: 'clavada', alto: 720, fondo: 560 }); C(an, 'v', caja, 'ancho'); C(tb, 't', caja, 'tablero');
+      const pu = N('puertas', 520, 0, { num: '1i', tir: 'barra', tirMat: 'aluminio' }); C(caja, 'mueble', pu, 'hueco'); C(tp, 't', pu, 'tablero');
+      const ba = N('baldas', 780, 0, { n: 1 }); C(pu, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero');
+      const se = N('serie', 780, 300, { inicio: 0 }); C(an, 'v', se, 'paso'); C(nm, 'v', se, 'n');
+      const mv = N('mover', 1040, 0); C(ba, 'mueble', mv, 'piezas'); C(se, 'v', mv, 'x');
+      const bs = N('base', 1280, 0, { tipo: 'zocalo', alto: 100, retr: 50 }); C(mv, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const te = N('tablero', 1280, 330, { mat: 'roble', canto: '0', grosor: 30 }, 'Encimera roble 30');
+      const en = N('encimera', 1540, 0, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
+      const sa = N('salida', 1800, 20); C(en, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'libreria', nombre: 'Librería con casillas', desc: 'Tres divisiones dan cuatro huecos; las baldas trabajan con la lista entera y ponen sus baldas en cada hueco (como en Grasshopper).',
+  { clave: 'modulos', nombre: 'Cocina hecha con módulos', desc: 'Tres módulos de la biblioteca (pestaña Módulos): dos bajos con puerta y una cajonera, cada uno con su ancho, colocados con «Mover».',
+    g: () => grafoEjemplo('Cocina con módulos', (N, C, D) => {
+      const M = (i, x, y, v) => N('modulo', x, y, Object.assign({ mod: JSON.parse(JSON.stringify(MODULOS_INCLUIDOS[i])) }, v));
+      const a = M(0, 0, 0, { ancho: '450' }), b = M(1, 0, 200, { ancho: '600', cajones: '4' }), c = M(0, 0, 400, { ancho: '800' });
+      const mb = N('mover', 300, 200, { x: 450 }), mc = N('mover', 300, 400, { x: 1050 }); C(b, 'mueble', mb, 'piezas'); C(c, 'mueble', mc, 'piezas');
+      const un = N('unir', 560, 100); C(a, 'mueble', un, 'a'); C(mb, 'piezas', un, 'b'); C(mc, 'piezas', un, 'c');
+      const tb = N('tablero', 560, 330, { mat: 'melamina_blanca' }, 'Zócalo'), te = N('tablero', 820, 330, { mat: 'roble', canto: '0', grosor: 30 }, 'Encimera roble 30');
+      const bs = N('base', 820, 60, { tipo: 'zocalo', alto: 100, retr: 50 }); C(un, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const en = N('encimera', 1080, 60, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
+      const sa = N('salida', 1340, 80); C(en, 'piezas', sa, 'piezas');
+    }) },
+  { clave: 'libreria', nombre: 'Librería con casillas', desc: 'Tres divisiones dan cuatro huecos y «Baldas» pone 2 en cada uno (trabaja con toda la lista, como en Grasshopper). El Panel muestra los huecos que quedan.',
     g: () => grafoEjemplo('Librería con casillas', (N, C, D) => {
       const an = D('Ancho', 1600, 800, 3000, 0, 0), al = D('Alto', 1200, 600, 2400, 0, 70), fo = D('Fondo', 330, 200, 500, 0, 140);
       const nd = D('Divisiones', 3, 0, 8, 0, 230), nb = D('Baldas por hueco', 2, 0, 8, 0, 300);
       const tb = N('tablero', 0, 390, { mat: 'fresno', canto: '1', grosor: 22 }, 'Fresno 22');
-      const caja = N('caja', 280, 20, { montaje: 'laterales', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
-      const dv = N('divisiones', 560, 20); C(caja, 'hueco', dv, 'hueco'); C(nd, 'v', dv, 'n'); C(tb, 't', dv, 'tablero');
-      const ba = N('baldas', 820, 160); C(dv, 'huecos', ba, 'hueco'); C(nb, 'v', ba, 'n'); C(tb, 't', ba, 'tablero');
-      const pa = N('panel', 1080, 280, {}, 'Huecos que quedan'); C(ba, 'huecos', pa, 'datos');
-      const un = N('unir', 1080, 20); C(caja, 'piezas', un, 'a'); C(dv, 'piezas', un, 'b'); C(ba, 'piezas', un, 'c');
-      const bs = N('base', 1280, 20, { tipo: 'zocalo', alto: 60, retr: 20 }); C(un, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1550, 40); C(bs, 'piezas', sa, 'piezas');
+      const caja = N('caja', 260, 20, { montaje: 'laterales', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+      const dv = N('divisiones', 520, 20); C(caja, 'mueble', dv, 'hueco'); C(nd, 'v', dv, 'n'); C(tb, 't', dv, 'tablero');
+      const ba = N('baldas', 780, 20); C(dv, 'mueble', ba, 'hueco'); C(nb, 'v', ba, 'n'); C(tb, 't', ba, 'tablero');
+      const pa = N('panel', 1040, 300, {}, 'Huecos que quedan'); C(ba, 'huecos', pa, 'datos');
+      const bs = N('base', 1040, 20, { tipo: 'zocalo', alto: 60, retr: 20 }); C(ba, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 1300, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
 ];
 
@@ -1941,7 +2173,7 @@ function dialogoEjemplos() {
 function cargarEjemplo(k) {
   const e = EJEMPLOS.find(x => x.clave === k); if (!e) return;
   G = e.g(); seleccion.clear(); cableSel = null; $('#nombre').value = G.nombre;
-  todoCambiado(); guardarDeshacer();
+  todoCambiado(); ordenarNodos(true); guardarDeshacer();
   setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 40);
 }
 
@@ -2031,7 +2263,7 @@ function iniciarBarra() {
   $('#cCotas').onchange = e => { OPC_PLANO.cotas = e.target.checked; pintarPlano(); };
   $('#cCadenas').onchange = e => { OPC_PLANO.cadenas = e.target.checked; pintarPlano(); };
   $('#bPlanoPDF').onclick = () => exportar('pdf'); $('#bPlanoDXF').onclick = () => exportar('dxf'); $('#bPiezasDXF').onclick = () => exportar('dxfpiezas'); $('#bDespCSV').onclick = () => exportar('csv');
-  $('#bEncuadrarL').onclick = encuadrarLienzo;
+  $('#bEncuadrarL').onclick = encuadrarLienzo; $('#bOrdenarL').onclick = ordenarNodos; $('#bPlegarL').onclick = plegarTodos;
   $('#bBuscarL').onclick = e => { const r = lienzo().getBoundingClientRect(); abrirBuscador(r.left + 60, r.top + 40); };
 }
 function iniciar() {
@@ -2040,8 +2272,8 @@ function iniciar() {
   construirCinta(); iniciarLienzo(); iniciar3D(); iniciarBarra(); iniciarTeclado(); iniciarDivisor();
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
-  else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
+  window.__app = { G: () => G, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

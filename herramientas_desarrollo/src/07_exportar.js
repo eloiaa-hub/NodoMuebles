@@ -3,7 +3,7 @@ function guardarJSON() { descargar(nombreArchivo() + '.muebles.json', JSON.strin
 function abrirJSON(txt) {
   const o = JSON.parse(txt);
   if (o.app !== 'Muebles por Nodos' || !Array.isArray(o.nodos)) throw new Error('No es un archivo de Muebles por Nodos');
-  const desconocidos = o.nodos.filter(n => !COMP[n.tipo]).map(n => n.tipo);
+  const desconocidos = o.nodos.filter(n => !COMP[n.tipo] && n.tipo !== 'modulo').map(n => n.tipo);
   G = Object.assign(grafoVacio(), o); seleccion.clear(); cableSel = null;
   $('#nombre').value = G.nombre || '';
   todoCambiado(); reiniciarDeshacer(); guardarLocal(); setTimeout(encuadrarLienzo, 30); setTimeout(() => vista3D('iso'), 60);

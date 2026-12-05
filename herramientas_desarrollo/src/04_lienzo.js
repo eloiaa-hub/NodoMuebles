@@ -24,12 +24,13 @@ function construirLienzo() {
 }
 function opcionesDe(a) { return typeof a.ops === 'function' ? a.ops() : a.ops; }
 function elementoNodo(n) {
-  const def = COMP[n.tipo] || { n: n.tipo, ico: '?', cat: 'param', ent: [], sal: [], aj: [] };
+  const def = defDe(n) || { n: n.tipo, ico: '?', cat: 'param', ent: [], sal: [], aj: [] };
   n.v = n.v || {};
   const e = document.createElement('div');
   e.className = 'nodo c-' + def.cat + ' tipo-' + n.tipo; e.dataset.id = n.id;
   e.style.left = n.x + 'px'; e.style.top = n.y + 'px';
-  let h = `<div class="cab" title="${esc(def.desc || '')}"><span class="ico">${esc(def.ico)}</span><span class="tit">${esc(n.nom || def.n)}</span></div>`;
+  const plegable = def.aj.some(a => !a.oculto) || def.ent.some(p => p.t === 'num');
+  let h = `<div class="cab" title="${esc(def.desc || '')}"><span class="ico">${esc(def.ico)}</span><span class="tit">${esc(n.nom || def.n)}</span>${plegable ? `<button class="plegar" title="Plegar o desplegar los ajustes del nodo">${n.plegado ? '▸' : '▾'}</button>` : ''}</div>`;
   if (n.tipo === 'deslizador') {
     const V = valoresAjustes(n, def);
     h += `<div class="desl"><input type="range" min="${V.min}" max="${V.max}" step="${V.paso}" value="${V.valor}"><span class="valD" title="Doble clic: valor, mínimo, máximo y paso">${fmt(+V.valor)}</span>
@@ -39,8 +40,8 @@ function elementoNodo(n) {
   } else {
     h += '<div class="cuerpo"><div class="ents">';
     for (const p of def.ent) {
-      h += `<div class="ent" data-k="${p.k}"><i class="enchufe t-${p.t}" data-lado="e" data-k="${p.k}"></i><span class="etq">${esc(p.n)}</span>`;
-      if (p.t === 'num') h += `<input class="enl" data-k="${p.k}" type="text" spellcheck="false" value="${esc(n.v[p.k] ?? p.def)}">`;
+      h += `<div class="ent${['num', 'tablero'].includes(p.t) ? '' : ' esencial'}" data-k="${p.k}"><i class="enchufe t-${p.t}" data-lado="e" data-k="${p.k}"></i><span class="etq">${esc(p.n)}</span>`;
+      if (p.t === 'num') h += `<input class="enl" data-k="${p.k}" type="text" spellcheck="false" value="${esc(n.v[p.k] ?? p.def)}"${p.ph ? ` placeholder="${esc(p.ph)}"` : ''}>`;
       h += `<span class="valC"></span></div>`;
     }
     h += '</div><div class="sals">';
@@ -61,11 +62,14 @@ function elementoNodo(n) {
   h += '<div class="msg"></div>';
   e.innerHTML = h;
   if (seleccion.has(n.id)) e.classList.add('sel');
+  if (n.plegado) e.classList.add('plegado');
+  if (n.tipo === 'modulo') e.classList.add('c-modulo');
+  const bp = e.querySelector('.plegar'); if (bp) bp.addEventListener('click', ev => { ev.stopPropagation(); n.plegado = !n.plegado; e.classList.toggle('plegado', !!n.plegado); bp.textContent = n.plegado ? '▸' : '▾'; requestAnimationFrame(pintarCables); guardarDeshacer(); });
   // controles del nodo
   e.querySelectorAll('input.enl').forEach(inp => {
     inp.addEventListener('input', () => { n.v[inp.dataset.k] = inp.value; cambioValores(); });
     inp.addEventListener('change', () => guardarDeshacer());
-    inp.addEventListener('keydown', ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const x = parseFloat(inp.value.replace(',', '.')); if (isFinite(x) && !COMP[n.tipo].ent.find(p => p.k === inp.dataset.k).lista) { ev.preventDefault(); const d = (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1); inp.value = fmt(x + d).replace(',', '.'); n.v[inp.dataset.k] = inp.value; cambioValores(); guardarDeshacer(); } } });
+    inp.addEventListener('keydown', ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const x = parseFloat(inp.value.replace(',', '.')); if (isFinite(x) && !defDe(n).ent.find(p => p.k === inp.dataset.k).lista) { ev.preventDefault(); const d = (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1); inp.value = fmt(x + d).replace(',', '.'); n.v[inp.dataset.k] = inp.value; cambioValores(); guardarDeshacer(); } } });
   });
   e.querySelectorAll('[data-aj]').forEach(c => {
     c.addEventListener(c.tagName === 'SELECT' ? 'change' : 'input', () => { n.v[c.dataset.aj] = c.value; cambioValores(); if (c.tagName === 'SELECT') guardarDeshacer(); });
@@ -100,7 +104,8 @@ function editarDeslizador(n) {
   setTimeout(() => $('#dVal').select(), 30);
 }
 function renombrarNodo(n) {
-  const def = COMP[n.tipo];
+  if (n.tipo === 'modulo') return renombrarModulo(n);
+  const def = defDe(n);
   modal('Nombre del nodo', `<div class="form"><label>Nombre <input id="rNom" value="${esc(n.nom || '')}" placeholder="${esc(def.n)}"></label><p class="nota">Vacío: se queda con el nombre del componente («${esc(def.n)}»).</p></div>`,
     [{ txt: 'Cancelar' }, { txt: 'Aceptar', primario: true, fn: () => { n.nom = $('#rNom').value.trim() || undefined; construirLienzo(); guardarDeshacer(); } }], '340px');
   setTimeout(() => $('#rNom').select(), 30);
@@ -110,7 +115,7 @@ function renombrarNodo(n) {
 function actualizarNodos() {
   for (const n of G.nodos) {
     const e = mundo().querySelector(`.nodo[data-id="${n.id}"]`); if (!e) continue;
-    const def = COMP[n.tipo], R = RES[n.id] || { out: {}, ent: {}, est: 'ok', msg: [] };
+    const def = defDe(n), R = RES[n.id] || { out: {}, ent: {}, est: 'ok', msg: [] };
     e.classList.remove('est-ok', 'est-aviso', 'est-error', 'est-vacio'); e.classList.add('est-' + R.est);
     e.querySelector('.msg').textContent = R.msg.join(' · ');
     if (!def) continue;
@@ -145,7 +150,7 @@ function pintarCables() {
   const svg = $('#cables'); let h = '';
   for (const c of G.cables) {
     const a = posEnchufe(c.de[0], 's', c.de[1]), b = posEnchufe(c.a[0], 'e', c.a[1]); if (!a || !b) continue;
-    const def = COMP[(nodoPorId(c.de[0]) || {}).tipo], s = def && def.sal.find(x => x.k === c.de[1]), R = RES[c.de[0]], l = (R && R.out[c.de[1]]) || [];
+    const def = defDe(nodoPorId(c.de[0])), s = def && def.sal.find(x => x.k === c.de[1]), R = RES[c.de[0]], l = (R && R.out[c.de[1]]) || [];
     let t = s ? s.t : 'cualq'; if (t === 'cualq' && l.length) t = tipoDato(l[0]);
     const d = curva(a, b), cl = `cable t-${t}${l.length > 1 ? ' lista' : ''}${!l.length ? ' vacio' : ''}${cableSel === c.id ? ' sel' : ''}`;
     h += `<g class="${cl}" data-c="${c.id}"><path class="toque" d="${d}"/><path class="linea" d="${d}"/>${l.length > 1 ? `<path class="interior" d="${d}"/>` : ''}</g>`;
@@ -165,7 +170,7 @@ let desfaseNuevo = 0;
 function agregarEnCentro(tipo) { const p = centroVisible(); desfaseNuevo = (desfaseNuevo + 24) % 120; return agregarNodo(tipo, p.x + desfaseNuevo, p.y + desfaseNuevo); }
 function conectar(deId, deK, aId, aK, anadir) {
   const nd = nodoPorId(deId), na = nodoPorId(aId); if (!nd || !na) return false;
-  const s = COMP[nd.tipo].sal.find(x => x.k === deK), e = COMP[na.tipo].ent.find(x => x.k === aK);
+  const s = defDe(nd).sal.find(x => x.k === deK), e = defDe(na).ent.find(x => x.k === aK);
   if (!s || !e) return false;
   if (!compatible(s.t, e.t)) { aviso(`No se puede: la salida da ${TIPOS[s.t].toLowerCase()} y la entrada pide ${TIPOS[e.t].toLowerCase()}`); return false; }
   if (creaCiclo(deId, aId)) { aviso('No se puede: el cable haría un bucle'); return false; }
@@ -225,6 +230,7 @@ function iniciarLienzo() {
   L.addEventListener('pointerdown', ev => {
     const enc = ev.target.closest('.enchufe'), nodoE = ev.target.closest('.nodo'), cab = ev.target.closest('g.cable');
     cerrarMenus();
+    if (ev.target.closest('.herrLienzo,.leyenda')) return; // los botones del lienzo
     if (ev.button === 1 || ev.button === 2 || (ev.button === 0 && espacio)) { if (ev.button === 2 && nodoE) return; arrastre = { tipo: 'pan', x: ev.clientX, y: ev.clientY, vx: G.vista.x, vy: G.vista.y, movido: false }; L.setPointerCapture(ev.pointerId); ev.preventDefault(); return; }
     if (ev.button !== 0) return;
     if (enc) {
@@ -305,11 +311,11 @@ function iniciarLienzo() {
   new ResizeObserver(() => pintarCables()).observe(L);
 }
 function marcarAptos(a) {
-  const nO = nodoPorId(a.id), def = COMP[nO.tipo], t = a.desde === 's' ? def.sal.find(x => x.k === a.k).t : def.ent.find(x => x.k === a.k).t;
+  const nO = nodoPorId(a.id), def = defDe(nO), t = a.desde === 's' ? def.sal.find(x => x.k === a.k).t : def.ent.find(x => x.k === a.k).t;
   a.t = t;
   mundo().querySelectorAll(`.enchufe[data-lado="${a.desde === 's' ? 'e' : 's'}"]`).forEach(e => {
     const id = e.closest('.nodo').dataset.id; if (id === a.id) return;
-    const d2 = COMP[nodoPorId(id).tipo], t2 = a.desde === 's' ? d2.ent.find(x => x.k === e.dataset.k).t : d2.sal.find(x => x.k === e.dataset.k).t;
+    const d2 = defDe(nodoPorId(id)), t2 = a.desde === 's' ? d2.ent.find(x => x.k === e.dataset.k).t : d2.sal.find(x => x.k === e.dataset.k).t;
     if (compatible(t, t2) && !(a.desde === 's' ? creaCiclo(a.id, id) : creaCiclo(id, a.id))) e.classList.add('apto');
   });
 }
@@ -333,7 +339,7 @@ function moverCableTemp(ev) {
 function pistaEnchufe(ev) {
   const enc = ev.target.closest && ev.target.closest('.enchufe'), pista = $('#pista');
   if (!enc) { pista.style.display = 'none'; return; }
-  const id = enc.closest('.nodo').dataset.id, n = nodoPorId(id), def = COMP[n.tipo], R = RES[id] || { out: {}, ent: {} };
+  const id = enc.closest('.nodo').dataset.id, n = nodoPorId(id), def = defDe(n), R = RES[id] || { out: {}, ent: {} };
   const p = enc.dataset.lado === 's' ? def.sal.find(x => x.k === enc.dataset.k) : def.ent.find(x => x.k === enc.dataset.k);
   const l = (enc.dataset.lado === 's' ? R.out : R.ent)[enc.dataset.k] || [];
   let h = `<b>${esc(p.n)}</b> · ${TIPOS[p.t]}${p.lista ? ' (lista entera)' : ''}<br><span class="suave">${l.length} elemento${l.length === 1 ? '' : 's'}</span>`;
@@ -353,12 +359,14 @@ function menuCtx(x, y, items) {
 }
 function menuNodo(ev, id) {
   if (!seleccion.has(id)) { seleccion.clear(); seleccion.add(id); marcarSeleccion(); }
-  const n = nodoPorId(id), def = COMP[n.tipo];
+  const n = nodoPorId(id), def = defDe(n);
   menuCtx(ev.clientX, ev.clientY, [
     ['✎ Cambiar el nombre…', () => renombrarNodo(n)],
     ['⧉ Duplicar (Ctrl+D)', () => { copiar(); pegar(); }],
     ['✂ Desconectar todo', () => { G.cables = G.cables.filter(c => c.de[0] !== id && c.a[0] !== id); todoCambiado(); guardarDeshacer(); }],
     ['🗑 Borrar (Supr)', borrarSeleccion], '-',
+    ...(seleccion.size > 1 ? [['⬢ Agrupar en un módulo', crearModulo]] : []),
+    ...(n.tipo === 'modulo' ? [['⬢ Desagrupar (ver los nodos de dentro)', () => desagruparModulo(id)], ['💾 Guardar en la biblioteca (pestaña Módulos)', () => guardarModuloEnBiblioteca(id)], ['⇩ Exportar el módulo (.modulo.json)', () => exportarModulo(id)], '-'] : []),
     ['? Qué hace «' + def.n + '»', () => modal(def.ico + ' ' + def.n, ayudaComponente(def), [{ txt: 'Cerrar' }], '520px')],
   ]);
 }
@@ -368,6 +376,8 @@ function menuLienzo(ev) {
     ['＋ Añadir componente… (doble clic)', () => abrirBuscador(ev.clientX, ev.clientY)],
     ['📋 Pegar (Ctrl+V)', () => { if (!portapapeles) return aviso('No hay nada copiado'); const o = JSON.parse(portapapeles); const x0 = Math.min(...o.nodos.map(n => n.x)), y0 = Math.min(...o.nodos.map(n => n.y)); pegar(p.x - x0, p.y - y0); }],
     ['⤢ Encuadrar todo (F)', encuadrarLienzo],
+    ['⇶ Ordenar los nodos', ordenarNodos],
+    ['▸ Plegar o desplegar todos', plegarTodos],
   ]);
 }
 function ayudaComponente(def) {
@@ -383,7 +393,7 @@ function abrirBuscador(cx, cy, cableDesde) {
   document.body.appendChild(b);
   b.style.left = Math.min(cx, innerWidth - 330) + 'px'; b.style.top = Math.min(cy, innerHeight - 320) + 'px';
   const inp = b.querySelector('input'), res = b.querySelector('.res'); let lista = [], act = 0;
-  const tipoCable = cableDesde ? (cableDesde.t || COMP[nodoPorId(cableDesde.id).tipo].sal.find(x => x.k === cableDesde.k).t) : null;
+  const tipoCable = cableDesde ? (cableDesde.t || defDe(nodoPorId(cableDesde.id)).sal.find(x => x.k === cableDesde.k).t) : null;
   const pintar = () => {
     const q = inp.value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), num = parseFloat(inp.value.replace(',', '.'));
     lista = [];
@@ -393,14 +403,19 @@ function abrirBuscador(cx, cy, cableDesde) {
       const txt = (d.n + ' ' + d.desc + ' ' + d.tipo).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
       if (!q || txt.includes(q)) lista.push({ tipo: d.tipo, txt: d.ico + ' ' + d.n, desc: d.desc, nombre: d.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') });
     }
+    for (const m of modulosDisponibles()) {
+      if (tipoCable && !m.ent.some(e => compatible(tipoCable, e.t))) continue;
+      const nm = m.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (!q || nm.includes(q) || 'modulo'.includes(q)) lista.push({ tipo: 'modulo', mod: m, txt: '⬢ ' + m.nombre, desc: 'Módulo · ' + m.ent.map(e => e.n).join(', '), nombre: nm });
+    }
     if (q) lista.sort((a, b) => (b.nombre && b.nombre.startsWith(q)) - (a.nombre && a.nombre.startsWith(q)));
     act = 0;
     res.innerHTML = lista.slice(0, 12).map((it, i) => `<div class="it${i === act ? ' act' : ''}" data-i="${i}"><b>${esc(it.txt)}</b>${it.desc ? `<small>${esc(it.desc)}</small>` : ''}</div>`).join('') || '<div class="nada">Nada con ese nombre</div>';
   };
   const elegir = i => {
     const it = lista[i]; if (!it) return; cerrarBuscador();
-    const n = agregarNodo(it.tipo, p.x, p.y - 20, it.v);
-    if (cableDesde) { const e = COMP[it.tipo].ent.find(e => compatible(tipoCable, e.t)); if (e && conectar(cableDesde.id, cableDesde.k, n.id, e.k)) { todoCambiado(); guardarDeshacer(); } }
+    const n = it.mod ? agregarModulo(it.mod, p.x, p.y - 20) : agregarNodo(it.tipo, p.x, p.y - 20, it.v);
+    if (cableDesde) { const e = (it.mod ? defDe(n) : COMP[it.tipo]).ent.find(e => compatible(tipoCable, e.t)); if (e && conectar(cableDesde.id, cableDesde.k, n.id, e.k)) { todoCambiado(); guardarDeshacer(); } }
   };
   inp.addEventListener('input', pintar);
   inp.addEventListener('keydown', ev => {
@@ -418,23 +433,33 @@ function cerrarBuscador() { const b = $('#buscador'); if (b) b.remove(); documen
 /* ---------- cinta de componentes (arriba, como las pestañas de Grasshopper) ---------- */
 let pestanaCinta = 'mueble';
 function construirCinta() {
-  const c = $('#cinta');
+  const c = $('#cinta'), esMod = pestanaCinta === 'modulo';
+  const items = esMod ? modulosDisponibles().map((m, i) => ({ clave: 'm' + i, ico: '⬢', n: m.nombre, desc: 'Módulo con ' + m.grafo.nodos.length + ' nodos · entradas: ' + m.ent.map(e => e.n).join(', '), cat: 'modulo', mod: m, propio: i >= MODULOS_INCLUIDOS.length }))
+    : Object.values(COMP).filter(d => d.cat === pestanaCinta).map(d => ({ clave: d.tipo, ico: d.ico, n: d.n, desc: d.desc, cat: d.cat }));
   c.innerHTML = `<div class="pestanasCinta">${CATEGORIAS.map(([k, t]) => `<button data-cat="${k}" class="${k === pestanaCinta ? 'activo' : ''}">${t}</button>`).join('')}</div>
-    <div class="compsCinta">${Object.values(COMP).filter(d => d.cat === pestanaCinta).map(d => `<button class="comp c-${d.cat}" data-tipo="${d.tipo}" title="${esc(d.n + ': ' + d.desc)}"><span class="ico">${esc(d.ico)}</span><span>${esc(d.n)}</span></button>`).join('')}
-    <span class="pistaCinta">Clic o arrastra al lienzo · doble clic en el lienzo para buscar</span></div>`;
+    <div class="compsCinta">${items.map(d => `<button class="comp c-${d.cat}" data-clave="${esc(d.clave)}" title="${esc(d.n + ': ' + d.desc)}${d.propio ? ' · clic derecho: quitar de la biblioteca' : ''}"><span class="ico">${esc(d.ico)}</span><span>${esc(d.n)}</span></button>`).join('')}
+    ${esMod ? `<button id="bImpMod" title="Añadir un módulo guardado en un archivo .modulo.json">📂 Importar…</button><input type="file" id="fImpMod" accept=".json" hidden>
+      <span class="pistaCinta">Para hacer un módulo: selecciona varios nodos → clic derecho → «Agrupar en un módulo»</span>` : '<span class="pistaCinta">Clic o arrastra al lienzo · doble clic en el lienzo para buscar</span>'}</div>`;
   c.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { pestanaCinta = b.dataset.cat; construirCinta(); });
+  if (esMod) {
+    $('#bImpMod').onclick = () => $('#fImpMod').click();
+    $('#fImpMod').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { importarModulo(r.result); } catch (err) { aviso(err.message); } }; r.readAsText(f); };
+  }
   c.querySelectorAll('.comp').forEach(b => {
+    const it = items.find(x => x.clave === b.dataset.clave);
+    const poner = (x, y) => it.mod ? agregarModulo(it.mod, x, y) : agregarNodo(it.clave, x, y);
+    if (it.propio) b.addEventListener('contextmenu', ev => { ev.preventDefault(); menuCtx(ev.clientX, ev.clientY, [['🗑 Quitar «' + it.n + '» de la biblioteca', () => quitarDeBiblioteca(it.n)]]); });
     b.addEventListener('pointerdown', ev => {
       if (ev.button !== 0) return;
-      const tipo = b.dataset.tipo, x0 = ev.clientX, y0 = ev.clientY; let fantasma = null;
+      const x0 = ev.clientX, y0 = ev.clientY; let fantasma = null;
       const mv = e => {
-        if (!fantasma && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { fantasma = document.createElement('div'); fantasma.className = 'fantasmaComp'; fantasma.textContent = COMP[tipo].ico + ' ' + COMP[tipo].n; document.body.appendChild(fantasma); }
+        if (!fantasma && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { fantasma = document.createElement('div'); fantasma.className = 'fantasmaComp'; fantasma.textContent = it.ico + ' ' + it.n; document.body.appendChild(fantasma); }
         if (fantasma) { fantasma.style.left = e.clientX + 8 + 'px'; fantasma.style.top = e.clientY + 8 + 'px'; }
       };
       const up = e => {
         removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
-        if (fantasma) { fantasma.remove(); const r = lienzo().getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = aMundo(e.clientX, e.clientY); agregarNodo(tipo, p.x - 20, p.y - 14); } }
-        else agregarEnCentro(tipo);
+        if (fantasma) { fantasma.remove(); const r = lienzo().getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = aMundo(e.clientX, e.clientY); poner(p.x - 20, p.y - 14); } }
+        else { const p = centroVisible(); desfaseNuevo = (desfaseNuevo + 24) % 120; poner(p.x + desfaseNuevo, p.y + desfaseNuevo); }
       };
       addEventListener('pointermove', mv); addEventListener('pointerup', up);
     });
