@@ -85,6 +85,9 @@ function iniciarBarra() {
   $$('#modos3d button').forEach(b => b.onclick = () => cambiarModo3D(b.dataset.m));
   $$('[data-cam]').forEach(b => b.onclick = () => vista3D(b.dataset.cam));
   $('#bEncuadrar3d').onclick = () => encuadrar3D();
+  $('#cPersona').checked = verPersona; $('#cPersona').onchange = e => { verPersona = e.target.checked; try { localStorage.setItem('mueblesNodos.persona', verPersona ? '1' : '0'); } catch (er) { } ponerPersona(); encuadrar3D(); };
+  $('#sEstatura').onchange = e => { OPC_COMPROBAR.estatura = +e.target.value; actualizarRevision(); ponerPersona(); render3D(); };
+  $('#cErgo').onchange = e => { OPC_COMPROBAR.ergo = e.target.checked; actualizarRevision(); };
   $('#rPaso').oninput = e => { pasoVista = +e.target.value; aplicarPasoVista(true); };
   $('#rAbrir').oninput = e => { apertura = +e.target.value; aplicarApertura(); };
   $('#cCotas3d').onchange = e => { verCotas3D = e.target.checked; cotas3D(); render3D(); };
@@ -114,7 +117,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

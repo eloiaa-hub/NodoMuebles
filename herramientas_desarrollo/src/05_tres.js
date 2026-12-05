@@ -176,7 +176,7 @@ function construir3D() {
     }
     grupoModelo.add(cont); objPieza.set(p.id, { cont, malla, aristas, p });
   }
-  aplicarApertura(); resaltar3D(); ajustarEscena(); cotas3D(); render3D();
+  ponerPersona(); aplicarApertura(); resaltar3D(); ajustarEscena(); cotas3D(); render3D();
 }
 function aplicarApertura() {
   for (const o of objPieza.values()) {
@@ -212,7 +212,9 @@ function ajustarEscena() {
   rejilla.visible = !real;
 }
 function encuadrar3D(dir) {
-  const b = cajaModelo(), c = new T.Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), r = Math.max(300, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2);
+  const b = Object.assign({}, cajaModelo());
+  if (grupoPersona) { const k = new T.Box3().setFromObject(grupoPersona); b.x0 = Math.min(b.x0, k.min.x); b.x1 = Math.max(b.x1, k.max.x); b.y1 = Math.max(b.y1, k.max.y); b.z0 = Math.min(b.z0, k.min.z); b.z1 = Math.max(b.z1, k.max.z); }
+  const c = new T.Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), r = Math.max(300, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2);
   const d = dir || camara.position.clone().sub(controles.target).normalize();
   const dist = r / Math.sin(T.MathUtils.degToRad(camara.fov / 2)) * 1.05 / Math.min(1, camara.aspect * .9);
   controles.target.copy(c); camara.position.copy(c).addScaledVector(d, dist); camara.near = dist / 100; camara.far = dist * 50; camara.updateProjectionMatrix(); controles.update(); render3D();

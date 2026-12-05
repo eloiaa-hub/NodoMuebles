@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.8';
+const VERSION = '0.9';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -1677,7 +1677,7 @@ function construir3D() {
     }
     grupoModelo.add(cont); objPieza.set(p.id, { cont, malla, aristas, p });
   }
-  aplicarApertura(); resaltar3D(); ajustarEscena(); cotas3D(); render3D();
+  ponerPersona(); aplicarApertura(); resaltar3D(); ajustarEscena(); cotas3D(); render3D();
 }
 function aplicarApertura() {
   for (const o of objPieza.values()) {
@@ -1713,7 +1713,9 @@ function ajustarEscena() {
   rejilla.visible = !real;
 }
 function encuadrar3D(dir) {
-  const b = cajaModelo(), c = new T.Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), r = Math.max(300, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2);
+  const b = Object.assign({}, cajaModelo());
+  if (grupoPersona) { const k = new T.Box3().setFromObject(grupoPersona); b.x0 = Math.min(b.x0, k.min.x); b.x1 = Math.max(b.x1, k.max.x); b.y1 = Math.max(b.y1, k.max.y); b.z0 = Math.min(b.z0, k.min.z); b.z1 = Math.max(b.z1, k.max.z); }
+  const c = new T.Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), r = Math.max(300, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2);
   const d = dir || camara.position.clone().sub(controles.target).normalize();
   const dist = r / Math.sin(T.MathUtils.degToRad(camara.fov / 2)) * 1.05 / Math.min(1, camara.aspect * .9);
   controles.target.copy(c); camara.position.copy(c).addScaledVector(d, dist); camara.near = dist / 100; camara.far = dist * 50; camara.updateProjectionMatrix(); controles.update(); render3D();
@@ -2466,7 +2468,7 @@ function programasGcode() {
 
 /* ===== 06c_comprobar.js ===== */
 /* ===================== COMPROBACIONES: lo que puede fallar al fabricar o al usar el mueble ===================== */
-const OPC_COMPROBAR = { carga: 100 };
+const OPC_COMPROBAR = { carga: 100, estatura: 1750, ergo: true };
 // módulo de elasticidad aproximado a largo plazo (MPa), ya rebajado por la fluencia del tablero cargado mucho tiempo
 const RIGIDEZ = { color: 2200, madera: 7000, contrachapado: 4500, dm: 2600 };
 const rigidez = k => k === 'contrachapado' ? RIGIDEZ.contrachapado : k === 'dm' || k.startsWith('lacado') ? RIGIDEZ.dm : infoMat(k).tipo === 'madera' ? RIGIDEZ.madera : RIGIDEZ.color;
@@ -2522,6 +2524,8 @@ function comprobar(piezas) {
   // 7. piezas sueltas (que no tocan a ninguna otra)
   const estructura = P.filter(p => ['lateral', 'techo', 'suelo', 'division', 'zocalo', 'encimera', 'trasera', 'pata'].includes(p.rol) || (p.rol === 'balda' && !p.movil));
   for (const p of estructura) if (!P.some(o => o !== p && o.rol !== 'tirador' && seTocan(p, o, .6))) add('aviso', `«${p.nombre}» no toca ninguna otra pieza`, [p], 'Está suelta: revisa los nodos Mover o las medidas.');
+  // 8. ergonomía: alturas que se alcanzan, cajones que no se ven, mesa, silla y encimera
+  if (OPC_COMPROBAR.ergo) comprobarErgonomia(piezas.filter(p => !(p.inc && p.inc.length) || p.nombre === 'Asiento'), add);
   // los avisos iguales (por ejemplo, cuatro baldas iguales), juntos
   const juntos = new Map();
   for (const r of R) { const k = r.nivel + r.msg; if (juntos.has(k)) { const j = juntos.get(k); j.n++; j.ids.push(...r.ids); } else juntos.set(k, Object.assign({ n: 1 }, r)); }
@@ -2542,7 +2546,7 @@ function pintarRevision() {
   if (!MODELO.length) { z.innerHTML = '<p class="vacio">No hay piezas.</p>'; return; }
   const ic = { error: '✖', aviso: '⚠' };
   z.innerHTML = (REVISION.length ? `<ul class="revision">${REVISION.map((r, i) => `<li class="${r.nivel}" data-i="${i}"><span class="ic">${ic[r.nivel]}</span><div><b>${esc(r.msg)}</b>${r.consejo ? `<small>${esc(r.consejo)}</small>` : ''}</div>${r.ids.length ? '<button title="Ver en 3D">👁</button>' : ''}</li>`).join('')}</ul>` : '<p class="ok">✔ No se ha encontrado ningún problema.</p>')
-    + `<p class="nota">Se comprueba: piezas que se meten unas en otras, cajones que chocan al abrirse, baldas que se comban (con la carga de arriba, para tableros cargados mucho tiempo), muebles que pueden volcar, puertas demasiado grandes, piezas que no caben en el tablero o muy estrechas y piezas sueltas. Es una ayuda: no sustituye al cálculo ni a la prueba en el taller.</p>`;
+    + `<p class="nota">Se comprueba: piezas que se meten unas en otras, cajones que chocan al abrirse, baldas que se comban (con la carga de arriba, para tableros cargados mucho tiempo), muebles que pueden volcar, puertas demasiado grandes, alturas para usar el mueble (con la estatura elegida), piezas que no caben en el tablero o muy estrechas y piezas sueltas. Es una ayuda: no sustituye al cálculo ni a la prueba en el taller.</p>`;
   z.querySelectorAll('li[data-i] button').forEach(b => b.onclick = () => { const r = REVISION[+b.closest('li').dataset.i]; resaltePiezas = new Set(r.ids); cambiarPestanaVista('3d'); if (modo3D === 'realista') cambiarModo3D('transp'); else resaltar3D(); aviso('En rojo, las piezas del problema (clic en un sitio vacío para quitarlo)'); });
 }
 
@@ -2670,6 +2674,71 @@ function aplicarPasoVista(marcar) {
 function actualizarPasos() {
   pasosVista = MODELO.length ? pasosMontaje() : [];
   const r = $('#rPaso'); if (!r) return; r.max = pasosVista.length; if (pasoVista > pasosVista.length) pasoVista = 0; r.value = pasoVista; aplicarPasoVista();
+}
+
+/* ===== 06e_ergonomia.js ===== */
+/* ===================== ERGONOMÍA: una persona a escala y las alturas que se alcanzan =====================
+   Medidas orientativas a partir de la estatura (E): alcance cómodo sin escalera ≈ 1,09·E (1900 mm para 1,75 m);
+   se ve el interior de un cajón si su borde queda unos 300 mm por debajo de los ojos (ojos ≈ 0,93·E);
+   encimera de cocina cómoda entre 0,48·E y 0,55·E; mesa de comer 720–770; asiento 420–480; entre asiento y mesa 250–330. */
+let verPersona = false, grupoPersona = null;
+try { verPersona = localStorage.getItem('mueblesNodos.persona') === '1'; } catch (e) { }
+function figuraPersona(E, material) {
+  const g = new T.Group(), cap = (r, y0, y1, x, z = 0) => { const m = new T.Mesh(new T.CapsuleGeometry(r, Math.max(1, y1 - y0 - 2 * r), 6, 16), material); m.position.set(x, (y0 + y1) / 2, z); return m; };
+  for (const s of [-1, 1]) {
+    g.add(cap(.034 * E, .03 * E, .5 * E, s * .055 * E));                                 // piernas
+    const pie = new T.Mesh(new T.BoxGeometry(.05 * E, .03 * E, .14 * E), material); pie.position.set(s * .056 * E, .015 * E, .035 * E); g.add(pie);
+    const brazo = cap(.026 * E, .45 * E, .82 * E, s * .135 * E); brazo.rotation.z = s * .07; g.add(brazo); // brazos
+  }
+  const tronco = cap(.09 * E, .47 * E, .83 * E, 0); tronco.scale.set(1.15, 1, .62); g.add(tronco);
+  const cuello = new T.Mesh(new T.CylinderGeometry(.026 * E, .03 * E, .08 * E, 16), material); cuello.position.y = .845 * E; g.add(cuello);
+  const cabeza = new T.Mesh(new T.SphereGeometry(.058 * E, 24, 16), material); cabeza.scale.set(1, 1.18, 1.08); cabeza.position.y = .93 * E; g.add(cabeza);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+function ponerPersona() {
+  if (!contexto3D) return;
+  if (grupoPersona) { escena.remove(grupoPersona); grupoPersona.traverse(o => { if (o.geometry) o.geometry.dispose(); }); grupoPersona = null; }
+  if (!verPersona || !MODELO.length) return;
+  const E = OPC_COMPROBAR.estatura, transp = modo3D !== 'solido' && modo3D !== 'realista';
+  const mat = new T.MeshStandardMaterial({ color: '#8b9db1', roughness: .85, transparent: transp, opacity: transp ? .4 : 1, wireframe: modo3D === 'aristas' });
+  const b = cajaModelo(); grupoPersona = figuraPersona(E, mat);
+  grupoPersona.position.set(b.x1 + .16 * E + 250, Math.min(0, b.y0), (b.z0 + b.z1) / 2);
+  escena.add(grupoPersona);
+}
+
+// alturas (en mm desde el suelo) y avisos de uso
+function comprobarErgonomia(P, add) {
+  const E = OPC_COMPROBAR.estatura, alcance = Math.round(1.09 * E / 10) * 10, ojos = .93 * E, vistaCajon = Math.round((ojos - 300) / 10) * 10, m = v => fmt(Math.round(v));
+  const quien = `para una persona de ${String(E / 1000).replace('.', ',')} m`;
+  for (const p of P.filter(p => p.rol === 'balda' && p.y + p.h > alcance))
+    add('aviso', `«${p.nombre}» está a ${m(p.y + p.h)} mm: no se alcanza sin escalera ${quien}`, [p], `Lo cómodo es hasta unos ${alcance} mm. Úsala para lo que se coge poco, o baja el mueble.`);
+  for (const p of P.filter(p => p.rol === 'barra' && p.y > alcance - 50))
+    add('aviso', `La barra de colgar está a ${m(p.y)} mm: no se llega bien ${quien}`, [p], `Lo cómodo es entre 1600 y ${alcance - 50} mm; más arriba, una barra abatible.`);
+  for (const p of P.filter(p => p.rol === 'tirador' && p.y + p.h / 2 > alcance))
+    add('aviso', `Un tirador queda a ${m(p.y + p.h / 2)} mm: muy alto ${quien}`, [p], 'Pon el tirador en la parte de abajo de la puerta, o usa una apertura por presión.');
+  const cajones = new Map();
+  for (const p of P) if (p.abre && p.abre.t === 'c') { const k = p.abre.g || JSON.stringify(p.abre); if (!cajones.has(k)) cajones.set(k, []); cajones.get(k).push(p); }
+  for (const g of cajones.values()) {
+    const b = cajaDe(g), fr = g.find(p => p.rol === 'frente') || g[0];
+    if (b.y1 > vistaCajon) add('aviso', `«${fr.nombre}» llega a ${m(b.y1)} mm: no se ve lo que hay dentro ${quien}`, [fr], `Los cajones, mejor por debajo de unos ${vistaCajon} mm; más arriba, puertas o baldas.`);
+  }
+  // mesas, sillas y encimeras (por el nombre de la pieza que hace de tapa)
+  const tapas = P.filter(p => p.rol === 'encimera' && p.nombre === 'Tapa'), asientos = P.filter(p => p.rol === 'encimera' && p.nombre === 'Asiento');
+  const encimeras = P.filter(p => p.rol === 'encimera' && !tapas.includes(p) && !asientos.includes(p));
+  for (const p of tapas) { const h = p.y + p.h; if (h < 700 || h > 780) add('aviso', `La mesa mide ${m(h)} mm de alto`, [p], 'Para comer o trabajar sentado, entre 720 y 770 mm (lo normal, 740–760).'); }
+  for (const p of asientos) { const h = p.y + p.h; if (h < 400 || h > 500) add('aviso', `El asiento está a ${m(h)} mm`, [p], 'Para una silla de comedor, entre 420 y 480 mm (de taburete alto: 650 para barra de 900 y 750 para barra de 1050).'); }
+  if (tapas.length && asientos.length) {
+    const t = tapas[0], a = asientos[0], d = t.y + t.h - (a.y + a.h);
+    if (d < 250 || d > 330) add('aviso', `Entre el asiento y la mesa hay ${m(d)} mm`, [t, a], 'Lo cómodo es entre 270 y 310 mm.');
+    const faldon = P.filter(p => p.rol === 'faldon' && p.y + p.h > t.y - 1 && p.y < t.y + 1 && piezaDeNodo(p, (t.ruta || [])[0]));
+    const bajo = Math.min(t.y, ...faldon.map(p => p.y));
+    if (bajo - (a.y + a.h) < 180) add('aviso', `Solo quedan ${m(bajo - (a.y + a.h))} mm entre el asiento y el faldón de la mesa: no caben las piernas`, [t, a], 'Hacen falta unos 180–200 mm: baja el faldón o sube la mesa.');
+  }
+  for (const p of encimeras) {
+    const h = p.y + p.h, ok0 = Math.round(.48 * E / 10) * 10, ok1 = Math.round(.55 * E / 10) * 10;
+    if (h > 780 && h < 1050 && (h < ok0 || h > ok1) && p.d >= 500) add('aviso', `La encimera está a ${m(h)} mm: ${h < ok0 ? 'baja' : 'alta'} para trabajar de pie ${quien}`, [p], `Lo cómodo es entre ${ok0} y ${ok1} mm (unos 100–150 mm por debajo del codo).`);
+  }
 }
 
 /* ===== 07_exportar.js ===== */
@@ -3281,6 +3350,9 @@ function iniciarBarra() {
   $$('#modos3d button').forEach(b => b.onclick = () => cambiarModo3D(b.dataset.m));
   $$('[data-cam]').forEach(b => b.onclick = () => vista3D(b.dataset.cam));
   $('#bEncuadrar3d').onclick = () => encuadrar3D();
+  $('#cPersona').checked = verPersona; $('#cPersona').onchange = e => { verPersona = e.target.checked; try { localStorage.setItem('mueblesNodos.persona', verPersona ? '1' : '0'); } catch (er) { } ponerPersona(); encuadrar3D(); };
+  $('#sEstatura').onchange = e => { OPC_COMPROBAR.estatura = +e.target.value; actualizarRevision(); ponerPersona(); render3D(); };
+  $('#cErgo').onchange = e => { OPC_COMPROBAR.ergo = e.target.checked; actualizarRevision(); };
   $('#rPaso').oninput = e => { pasoVista = +e.target.value; aplicarPasoVista(true); };
   $('#rAbrir').oninput = e => { apertura = +e.target.value; aplicarApertura(); };
   $('#cCotas3d').onchange = e => { verCotas3D = e.target.checked; cotas3D(); render3D(); };
@@ -3310,7 +3382,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

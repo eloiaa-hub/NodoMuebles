@@ -65,6 +65,7 @@
         <label title="Abre las puertas y saca los cajones (solo en la vista)">🚪 Abrir <input type="range" id="rAbrir" min="0" max="1" step="0.01" value="0"></label>
         <label title="Montaje paso a paso: 0 = todo el mueble">🔧 Montaje <input type="range" id="rPaso" min="0" max="0" step="1" value="0"></label>
         <label class="chk"><input type="checkbox" id="cCotas3d" checked> Cotas</label>
+        <label class="chk" title="Una persona a escala al lado del mueble (con la estatura de la pestaña Revisar)"><input type="checkbox" id="cPersona"> 🧍 Persona</label>
         <label class="chk" title="Taladros de las uniones (nodo Uniones)"><input type="checkbox" id="cTaladros3d" checked> Taladros</label>
         <span id="info3d" class="info3d"></span>
       </div>
@@ -104,7 +105,9 @@
       <div id="zonaCorte" class="tablaDespiece"></div>
     </div>
     <div id="pRevisar" class="panelVista oculto">
-      <div class="herrPlano"><label title="Lo que pesa lo que se pone en las baldas, por metro cuadrado">Carga de las baldas <select id="sCarga"><option value="50">Ligera: ropa, objetos (50 kg/m²)</option><option value="100" selected>Libros (100 kg/m²)</option><option value="150">Pesada: vajilla, archivos (150 kg/m²)</option></select></label></div>
+      <div class="herrPlano"><label title="Lo que pesa lo que se pone en las baldas, por metro cuadrado">Carga de las baldas <select id="sCarga"><option value="50">Ligera: ropa, objetos (50 kg/m²)</option><option value="100" selected>Libros (100 kg/m²)</option><option value="150">Pesada: vajilla, archivos (150 kg/m²)</option></select></label>
+        <label class="chk" title="Alturas que se alcanzan, cajones que no se ven, alto de mesa, silla y encimera"><input type="checkbox" id="cErgo" checked> Ergonomía</label>
+        <label title="Estatura de quien va a usar el mueble (también la de la persona de la vista 3D)">Persona de <select id="sEstatura"><option value="1550">1,55 m</option><option value="1650">1,65 m</option><option value="1750" selected>1,75 m</option><option value="1850">1,85 m</option><option value="1950">1,95 m</option></select></label></div>
       <div id="zonaRevision" class="tablaDespiece"></div>
     </div>
     <div id="pDesp" class="panelVista oculto">

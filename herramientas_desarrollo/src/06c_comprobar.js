@@ -1,5 +1,5 @@
 /* ===================== COMPROBACIONES: lo que puede fallar al fabricar o al usar el mueble ===================== */
-const OPC_COMPROBAR = { carga: 100 };
+const OPC_COMPROBAR = { carga: 100, estatura: 1750, ergo: true };
 // módulo de elasticidad aproximado a largo plazo (MPa), ya rebajado por la fluencia del tablero cargado mucho tiempo
 const RIGIDEZ = { color: 2200, madera: 7000, contrachapado: 4500, dm: 2600 };
 const rigidez = k => k === 'contrachapado' ? RIGIDEZ.contrachapado : k === 'dm' || k.startsWith('lacado') ? RIGIDEZ.dm : infoMat(k).tipo === 'madera' ? RIGIDEZ.madera : RIGIDEZ.color;
@@ -55,6 +55,8 @@ function comprobar(piezas) {
   // 7. piezas sueltas (que no tocan a ninguna otra)
   const estructura = P.filter(p => ['lateral', 'techo', 'suelo', 'division', 'zocalo', 'encimera', 'trasera', 'pata'].includes(p.rol) || (p.rol === 'balda' && !p.movil));
   for (const p of estructura) if (!P.some(o => o !== p && o.rol !== 'tirador' && seTocan(p, o, .6))) add('aviso', `«${p.nombre}» no toca ninguna otra pieza`, [p], 'Está suelta: revisa los nodos Mover o las medidas.');
+  // 8. ergonomía: alturas que se alcanzan, cajones que no se ven, mesa, silla y encimera
+  if (OPC_COMPROBAR.ergo) comprobarErgonomia(piezas.filter(p => !(p.inc && p.inc.length) || p.nombre === 'Asiento'), add);
   // los avisos iguales (por ejemplo, cuatro baldas iguales), juntos
   const juntos = new Map();
   for (const r of R) { const k = r.nivel + r.msg; if (juntos.has(k)) { const j = juntos.get(k); j.n++; j.ids.push(...r.ids); } else juntos.set(k, Object.assign({ n: 1 }, r)); }
@@ -75,6 +77,6 @@ function pintarRevision() {
   if (!MODELO.length) { z.innerHTML = '<p class="vacio">No hay piezas.</p>'; return; }
   const ic = { error: '✖', aviso: '⚠' };
   z.innerHTML = (REVISION.length ? `<ul class="revision">${REVISION.map((r, i) => `<li class="${r.nivel}" data-i="${i}"><span class="ic">${ic[r.nivel]}</span><div><b>${esc(r.msg)}</b>${r.consejo ? `<small>${esc(r.consejo)}</small>` : ''}</div>${r.ids.length ? '<button title="Ver en 3D">👁</button>' : ''}</li>`).join('')}</ul>` : '<p class="ok">✔ No se ha encontrado ningún problema.</p>')
-    + `<p class="nota">Se comprueba: piezas que se meten unas en otras, cajones que chocan al abrirse, baldas que se comban (con la carga de arriba, para tableros cargados mucho tiempo), muebles que pueden volcar, puertas demasiado grandes, piezas que no caben en el tablero o muy estrechas y piezas sueltas. Es una ayuda: no sustituye al cálculo ni a la prueba en el taller.</p>`;
+    + `<p class="nota">Se comprueba: piezas que se meten unas en otras, cajones que chocan al abrirse, baldas que se comban (con la carga de arriba, para tableros cargados mucho tiempo), muebles que pueden volcar, puertas demasiado grandes, alturas para usar el mueble (con la estatura elegida), piezas que no caben en el tablero o muy estrechas y piezas sueltas. Es una ayuda: no sustituye al cálculo ni a la prueba en el taller.</p>`;
   z.querySelectorAll('li[data-i] button').forEach(b => b.onclick = () => { const r = REVISION[+b.closest('li').dataset.i]; resaltePiezas = new Set(r.ids); cambiarPestanaVista('3d'); if (modo3D === 'realista') cambiarModo3D('transp'); else resaltar3D(); aviso('En rojo, las piezas del problema (clic en un sitio vacío para quitarlo)'); });
 }

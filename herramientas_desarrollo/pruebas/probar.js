@@ -180,6 +180,24 @@ prueba('montaje: pasos en orden, PDF con imágenes y paso a paso en 3D', async c
   cierto(/^Paso 1 de/.test(v), 'texto del paso en 3D: ' + v);
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('ergonomía: baldas altas, cajones altos, mesa y silla, persona a escala', async ctx => {
+  const p = await abrir(ctx, 'estanteria');
+  const ergo = () => p.evaluate(() => __app.comprobar(__app.MODELO()).map(r => r.msg));
+  cierto(!(await ergo()).some(m => /escalera/.test(m)), 'la estantería de 1,87 m no debería avisar');
+  await p.evaluate(() => { __app.G().nodos.find(n => n.nom === 'Alto').v.valor = 2200; __app.todoCambiado(); }); await p.waitForTimeout(100);
+  cierto(!(await ergo()).some(m => /escalera/.test(m)), 'con 2,2 m de alto y 1,75 m de persona no debería avisar: ' + (await ergo()).join(' | '));
+  await p.evaluate(() => __app.cambiarPestanaVista('revisar')); await p.selectOption('#sEstatura', '1550'); await p.waitForTimeout(100);
+  cierto((await ergo()).some(m => /no se alcanza sin escalera para una persona de 1,55 m/.test(m)), 'sin aviso de balda alta: ' + (await ergo()).join(' | '));
+  await p.evaluate(() => __app.cargarEjemplo('comedor')); await p.waitForTimeout(150);
+  cierto(!(await ergo()).length, 'el comedor de ejemplo avisa: ' + (await ergo()).join(' | '));
+  await p.evaluate(() => { const n = __app.G().nodos.find(n => n.tipo === 'silla'); n.v.asiento = 560; __app.todoCambiado(); }); await p.waitForTimeout(150);
+  const m = await ergo();
+  cierto(m.some(x => /asiento está a/.test(x)) && m.some(x => /no caben las piernas/.test(x)), 'silla alta: ' + m.join(' | '));
+  await p.evaluate(() => __app.cambiarPestanaVista('3d')); await p.check('#cPersona'); await p.waitForTimeout(100);
+  const h = await p.evaluate(() => __app.altoPersona());
+  cierto(Math.abs(h - 1550) < 40, 'persona: ' + h);
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));
