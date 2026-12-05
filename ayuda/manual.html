@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.7 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.7.1 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -231,7 +231,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li><b>Cotas</b>: ancho, alto y fondo totales, y <b>cotas encadenadas</b> con la posición de las piezas horizontales (a la izquierda del alzado) y verticales (encima).</li>
   <li><b>Sección A-A</b>: un corte vertical a lo ancho, mirado desde la izquierda; lo cortado va rayado y se ve el interior (baldas, fondos, cajones). En el alzado sale la línea de corte con las flechas. Por defecto corta por el centro (o por el centro del hueco si ahí hay una división); en la casilla de al lado se puede poner dónde, en mm desde la izquierda.</li>
   <li><b>Perspectiva</b>: una imagen del mueble en el hueco libre de la hoja (en el PDF y el SVG; no en el DXF).</li>
-  <li><b>Hoja</b> (A4, A3, A2, A1) y <b>escala</b>: automática (la mayor de 1:5, 1:10, 1:15, 1:20… que cabe) o la que elijas; si no cabe, lo avisa. El cajetín lleva el nombre del mueble, la escala, la fecha y el número de piezas.</li>
+  <li><b>Hoja</b> (A4, A3, A2, A1), <b>orientación</b> y <b>escala</b>. La escala automática mide el dibujo de verdad (vistas, cotas y títulos) y elige la mayor con la que cabe sin pisar el cajetín. Usa también las escalas intermedias (1:2,5, 1:4, 1:7,5, 1:12,5, 1:15…), que dejan el dibujo más grande; con <b>Solo normalizadas</b> se queda en 1:2, 1:5, 1:10, 1:20, 1:50 (UNE-EN ISO 5455). Con la orientación automática prueba la hoja apaisada y la vertical y se queda la que da el dibujo más grande (los muebles altos, como una estantería, salen en vertical). También se puede elegir la escala y la orientación a mano; si no cabe, lo avisa. El cajetín lleva el nombre del mueble, la escala, la fecha y el número de piezas.</li>
   <li><b>Piezas</b> (botón junto a «Conjunto»): una hoja A4 por cada cuatro piezas, cada una a medida de corte, con sus cotas, los cantos chapados (raya naranja) y los taladros acotados desde la esquina. Con «Piezas en el PDF», estas hojas van al final del PDF.</li>
 </ul>
 <figure><img src="img/hojapiezas.png" alt="Hoja de piezas" style="max-width:640px"><figcaption>Una hoja de piezas: medidas de corte, cantos y taladros.</figcaption></figure>
@@ -322,6 +322,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.7 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.7.1 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

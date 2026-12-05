@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.7';
+const VERSION = '0.7.1';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -1863,7 +1863,7 @@ const CAPAS = {
   RAYADO: { lw: .13, col: '#333333', aci: 8 }, EJES: { lw: .25, col: '#b03030', aci: 1, lt: 'EJES' }, CORTE: { lw: .5, col: '#b03030', aci: 1 },
   CANTO: { lw: .9, col: '#d07a10', aci: 30 }, TALADRO: { lw: .3, col: '#c01818', aci: 1 },
 };
-const OPC_PLANO = { ocultas: true, cotas: true, cadenas: true, hoja: 'A3', escala: 'auto', seccion: true, xSeccion: '', perspectiva: true, verHojas: 'conjunto', hojasPiezas: true };
+const OPC_PLANO = { ocultas: true, cotas: true, cadenas: true, hoja: 'A3', escala: 'auto', seccion: true, xSeccion: '', perspectiva: true, verHojas: 'conjunto', hojasPiezas: true, normalizadas: false, orient: 'auto' };
 const ESCALAS = [1, 2, 2.5, 5, 10, 15, 20, 25, 50, 100];
 const HOJAS = { A4: { w: 297, h: 210 }, A3: { w: 420, h: 297 }, A2: { w: 594, h: 420 }, A1: { w: 841, h: 594 } };
 
@@ -1973,28 +1973,28 @@ function rayar(ents, R, paso, o) { // rayado a 45° dentro de un rectángulo
     ents.push({ t: 'L', a: [a[0] + o[0], a[1] + o[1]], b: [z[0] + o[0], z[1] + o[1]], capa: 'RAYADO' });
   }
 }
-function generarPlano(piezas) {
-  piezas = piezas || MODELO;
-  const b = cajaDe(piezas, true); if (!b) return null; // sin tiradores: medidas del mueble
-  const HJ = HOJAS[OPC_PLANO.hoja] || HOJAS.A3, W = b.x1 - b.x0, H = b.y1 - b.y0, D = b.z1 - b.z0, conSec = OPC_PLANO.seccion;
-  const gap = 30; // separación entre vistas, en mm de papel (deja sitio a las cotas)
-  // escala: la mayor que deja las vistas (con sus cotas y títulos) encima del cajetín, o en toda la hoja
-  const anchoV = W + D * (conSec ? 2 : 1), nGaps = conSec ? 2 : 1;
-  const cabe = (e, alto) => anchoV / e + gap * nGaps + 70 <= HJ.w - 28 && (H + D) / e + gap + 62 <= alto;
-  let esc, noCabe = false;
-  if (OPC_PLANO.escala && OPC_PLANO.escala !== 'auto') { esc = +OPC_PLANO.escala; noCabe = !cabe(esc, HJ.h - 24); }
-  else esc = ESCALAS.find(e => cabe(e, HJ.h - 20 - 38)) || ESCALAS.find(e => cabe(e, HJ.h - 24)) || ESCALAS[ESCALAS.length - 1];
+const ESCALAS_NORM = [1, 2, 5, 10, 20, 50, 100], ESCALAS_TODAS = [1, 2, 2.5, 3, 4, 5, 6, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 75, 100];
+function extension(ents, filtro, esc = 1) {
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }, ext = (x, y) => { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); };
+  for (const e of ents) { if (filtro && !filtro(e)) continue; if (e.t === 'L') { ext(...e.a); ext(...e.b); } else if (e.t === 'C') { ext(e.c[0] - e.r, e.c[1] - e.r); ext(e.c[0] + e.r, e.c[1] + e.r); } else if (e.t === 'T') { const hh = e.h * esc, w = e.s.length * hh * .62, vert = Math.abs(e.rot || 0) === 90; if (vert) { ext(e.p[0] - hh * 1.2, e.p[1] - w / 2); ext(e.p[0] + hh, e.p[1] + w / 2); } else { ext(e.p[0] - (e.al === 'c' ? w / 2 : e.al === 'd' ? w : 0), e.p[1] - hh * .3); ext(e.p[0] + (e.al === 'c' ? w / 2 : e.al === 'd' ? 0 : w), e.p[1] + hh * 1.1); } } else ext(...e.p); }
+  return b;
+}
+// las vistas (con cotas y títulos) a una escala, en mm reales, sin colocar en la hoja; cada entidad sabe de qué vista es (e.v)
+function dibujoVistas(piezas, b, esc, cache) {
+  const W = b.x1 - b.x0, H = b.y1 - b.y0, D = b.z1 - b.z0, conSec = OPC_PLANO.seccion, gap = 30;
   // posición provisional de cada vista (luego se centra todo en la hoja)
   const yAlz = D + gap * esc;
   const V = { alzado: { o: [-b.x0, yAlz - b.y0] }, planta: { o: [-b.x0, b.z1] }, perfil: { o: [W + gap * esc - b.z0, yAlz - b.y0] } };
   if (conSec) V.seccion = { o: [W + D + 2 * gap * esc - b.z0, yAlz - b.y0] };
   const ents = [], xc = conSec ? posicionSeccion(piezas, b) : 0;
   for (const [k, vi] of Object.entries(V)) {
-    const r = k === 'seccion' ? vistaSeccion(piezas, xc) : aristasVista(piezas, k), T_ = (p) => [p[0] + vi.o[0], p[1] + vi.o[1]];
+    const n0 = ents.length;
+    const r = cache[k] || (cache[k] = k === 'seccion' ? vistaSeccion(piezas, xc) : aristasVista(piezas, k)), T_ = (p) => [p[0] + vi.o[0], p[1] + vi.o[1]];
     r.vis.forEach(s => ents.push({ t: 'L', a: T_(s[0]), b: T_(s[1]), capa: 'CONTORNO' }));
     if (OPC_PLANO.ocultas && k !== 'seccion') r.ocu.forEach(s => ents.push({ t: 'L', a: T_(s[0]), b: T_(s[1]), capa: 'OCULTAS' }));
     r.circ.forEach(c => { if (!c.oculto || (OPC_PLANO.ocultas && k !== 'seccion')) ents.push({ t: 'C', c: T_(c.c), r: c.r, capa: c.oculto ? 'OCULTAS' : 'CONTORNO' }); });
     if (r.rayado) r.rayado.forEach(R => rayar(ents, R, 2.2 * esc, vi.o));
+    for (let q = n0; q < ents.length; q++) ents[q].v = k;
   }
   // nombres de las vistas
   const titulo = (txt, x, y) => ents.push({ t: 'T', p: [x, y], s: txt, h: 3.2, al: 'c', rot: 0, capa: 'TEXTO' });
@@ -2034,14 +2034,40 @@ function generarPlano(piezas) {
       }
     }
   }
-  // centrar el dibujo en la hoja: encima del cajetín si cabe; si no, en toda la hoja
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const ext = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
-  for (const e of ents) { if (e.t === 'L') { ext(...e.a); ext(...e.b); } else if (e.t === 'C') { ext(e.c[0] - e.r, e.c[1] - e.r); ext(e.c[0] + e.r, e.c[1] + e.r); } else ext(...e.p); }
-  const zx0 = 14 * esc, zx1 = (HJ.w - 14) * esc, arriba = (HJ.h - 14) * esc, sobreCaj = (10 + 34 + 6) * esc;
-  const zy0 = (y1 - y0) <= arriba - sobreCaj ? sobreCaj : 14 * esc;
-  const dx = (zx0 + zx1) / 2 - (x0 + x1) / 2, dy = (zy0 + arriba) / 2 - (y0 + y1) / 2;
-  for (const e of ents) { if (e.t === 'L') { e.a = [e.a[0] + dx, e.a[1] + dy]; e.b = [e.b[0] + dx, e.b[1] + dy]; } else if (e.t === 'C') e.c = [e.c[0] + dx, e.c[1] + dy]; else e.p = [e.p[0] + dx, e.p[1] + dy]; }
+  return { ents, V, xc };
+}
+// dónde poner el dibujo en la hoja sin pisar el cajetín: centrado en toda la hoja, centrado encima del cajetín o arriba a la izquierda
+function colocarDibujo(ents, esc, HJ) {
+  const caj = { x0: HJ.w - 10 - 180 - 4, y0: 10, x1: HJ.w - 10, y1: 10 + 34 + 4 }, L = 14, R = HJ.w - 14, B = 14, Tt = HJ.h - 14;
+  const todo = extension(ents, null, esc), vistas = [...new Set(ents.map(e => e.v))].map(v => extension(ents, e => e.v === v, esc));
+  const w = (todo.x1 - todo.x0) / esc, h = (todo.y1 - todo.y0) / esc;
+  const opciones = [[(L + R) / 2 - w / 2, (B + Tt) / 2 - h / 2], [(L + R) / 2 - w / 2, (caj.y1 + 2 + Tt) / 2 - h / 2], [L, Tt - h], [L, B]];
+  for (const [px, py] of opciones) {
+    if (px < L - .01 || px + w > R + .01 || py < B - .01 || py + h > Tt + .01) continue;
+    const dx = px - todo.x0 / esc, dy = py - todo.y0 / esc;
+    const pisa = vistas.some(v => v.x0 / esc + dx < caj.x1 && v.x1 / esc + dx > caj.x0 && v.y0 / esc + dy < caj.y1 && v.y1 / esc + dy > caj.y0);
+    if (!pisa) return { dx: dx * esc, dy: dy * esc };
+  }
+  return null;
+}
+function generarPlano(piezas) {
+  piezas = piezas || MODELO;
+  const b = cajaDe(piezas, true); if (!b) return null; // sin tiradores: medidas del mueble
+  const H0 = HOJAS[OPC_PLANO.hoja] || HOJAS.A3, W = b.x1 - b.x0, H = b.y1 - b.y0, D = b.z1 - b.z0, cache = {};
+  // escala: la mayor (dibujo más grande) con la que el dibujo real, con sus cotas y títulos, cabe en la hoja sin pisar el cajetín;
+  // con la orientación automática se prueba apaisada y vertical, y se queda la que deja el dibujo más grande (los muebles altos, en vertical)
+  const lista = OPC_PLANO.escala && OPC_PLANO.escala !== 'auto' ? [+OPC_PLANO.escala] : OPC_PLANO.normalizadas ? ESCALAS_NORM : ESCALAS_TODAS;
+  const hojas = OPC_PLANO.orient === 'v' ? [{ w: H0.h, h: H0.w }] : OPC_PLANO.orient === 'h' ? [H0] : [H0, { w: H0.h, h: H0.w }];
+  let mejor = null;
+  for (const hj of hojas) {
+    let r = null;
+    for (const e of lista) { const d = dibujoVistas(piezas, b, e, cache), s = colocarDibujo(d.ents, e, hj); r = { esc: e, sitio: s, dib: d, HJ: hj }; if (s) break; }
+    if (!mejor || (r.sitio && (!mejor.sitio || r.esc < mejor.esc))) mejor = r;
+  }
+  let { esc, sitio, dib, HJ } = mejor, noCabe = false;
+  if (!sitio) { noCabe = true; const t = extension(dib.ents, null, esc); sitio = { dx: ((HJ.w / 2) * esc) - (t.x0 + t.x1) / 2, dy: ((HJ.h / 2) * esc) - (t.y0 + t.y1) / 2 }; }
+  const { ents, V } = dib, A = V.alzado.o, P = V.planta.o, { dx, dy } = sitio;
+  for (const e of ents) { delete e.v; if (e.t === 'L') { e.a = [e.a[0] + dx, e.a[1] + dy]; e.b = [e.b[0] + dx, e.b[1] + dy]; } else if (e.t === 'C') e.c = [e.c[0] + dx, e.c[1] + dy]; else e.p = [e.p[0] + dx, e.p[1] + dy]; }
   // perspectiva: en el hueco que queda a la derecha de la planta, encima del cajetín
   if (OPC_PLANO.perspectiva) {
     const img = imagenPerspectiva();
@@ -2186,7 +2212,7 @@ function pintarPlano() {
   }
   planoActual = generarPlano(MODELO);
   z.innerHTML = svgDeEntidades(planoActual.ents, planoActual.esc, planoActual.hoja);
-  $('#escalaPlano').innerHTML = esc('Escala 1:' + String(planoActual.esc).replace('.', ',') + ' en ' + OPC_PLANO.hoja + ' · ' + fmt(planoActual.W) + ' × ' + fmt(planoActual.H) + ' × ' + fmt(planoActual.D) + ' mm') + (planoActual.noCabe ? ' <b class="err">· a esta escala no cabe: prueba una hoja mayor o otra escala</b>' : '');
+  $('#escalaPlano').innerHTML = esc('Escala 1:' + String(planoActual.esc).replace('.', ',') + ' en ' + OPC_PLANO.hoja + (planoActual.hoja.w < planoActual.hoja.h ? ' vertical' : ' apaisado') + ' · ' + fmt(planoActual.W) + ' × ' + fmt(planoActual.H) + ' × ' + fmt(planoActual.D) + ' mm') + (planoActual.noCabe ? ' <b class="err">· a esta escala no cabe: prueba una hoja mayor o otra escala</b>' : '');
 }
 
 /* ---------- despiece ---------- */
@@ -3048,7 +3074,7 @@ function todoCambiado() { recalcular(); construirLienzo(); pintarOpcionesCorte()
 function pintarOpcionesPlano() {
   if (G.plano) Object.assign(OPC_PLANO, G.plano, { verHojas: OPC_PLANO.verHojas });
   $('#sHoja').value = OPC_PLANO.hoja; $('#sEscala').value = OPC_PLANO.escala; $('#cSeccion').checked = OPC_PLANO.seccion; $('#xSeccion').value = OPC_PLANO.xSeccion ?? '';
-  $('#cPersp').checked = OPC_PLANO.perspectiva; $('#cHojasPdf').checked = OPC_PLANO.hojasPiezas; $('#cOcultas').checked = OPC_PLANO.ocultas; $('#cCotas').checked = OPC_PLANO.cotas; $('#cCadenas').checked = OPC_PLANO.cadenas;
+  $('#cPersp').checked = OPC_PLANO.perspectiva; $('#cNorm').checked = !!OPC_PLANO.normalizadas; $('#sOrient').value = OPC_PLANO.orient || 'auto'; $('#cHojasPdf').checked = OPC_PLANO.hojasPiezas; $('#cOcultas').checked = OPC_PLANO.ocultas; $('#cCotas').checked = OPC_PLANO.cotas; $('#cCadenas').checked = OPC_PLANO.cadenas;
 }
 function cambioValores() { recalcular(); actualizarNodos(); pintarCables(); actualizarVistas(); }
 let tPlano = 0;
@@ -3135,6 +3161,8 @@ function iniciarBarra() {
   $$('#verHojas button').forEach(b => b.onclick = () => { OPC_PLANO.verHojas = b.dataset.h; $$('#verHojas button').forEach(x => x.classList.toggle('activo', x === b)); pintarPlano(); });
   $('#sHoja').onchange = e => { OPC_PLANO.hoja = e.target.value; plano(); };
   $('#sEscala').onchange = e => { OPC_PLANO.escala = e.target.value; plano(); };
+  $('#sOrient').onchange = e => { OPC_PLANO.orient = e.target.value; plano(); };
+  $('#cNorm').onchange = e => { OPC_PLANO.normalizadas = e.target.checked; plano(); };
   $('#cSeccion').onchange = e => { OPC_PLANO.seccion = e.target.checked; plano(); };
   $('#xSeccion').onchange = e => { OPC_PLANO.xSeccion = e.target.value; plano(); };
   $('#cPersp').onchange = e => { OPC_PLANO.perspectiva = e.target.checked; plano(); };

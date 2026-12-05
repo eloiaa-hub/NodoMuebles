@@ -4,7 +4,7 @@ function todoCambiado() { recalcular(); construirLienzo(); pintarOpcionesCorte()
 function pintarOpcionesPlano() {
   if (G.plano) Object.assign(OPC_PLANO, G.plano, { verHojas: OPC_PLANO.verHojas });
   $('#sHoja').value = OPC_PLANO.hoja; $('#sEscala').value = OPC_PLANO.escala; $('#cSeccion').checked = OPC_PLANO.seccion; $('#xSeccion').value = OPC_PLANO.xSeccion ?? '';
-  $('#cPersp').checked = OPC_PLANO.perspectiva; $('#cHojasPdf').checked = OPC_PLANO.hojasPiezas; $('#cOcultas').checked = OPC_PLANO.ocultas; $('#cCotas').checked = OPC_PLANO.cotas; $('#cCadenas').checked = OPC_PLANO.cadenas;
+  $('#cPersp').checked = OPC_PLANO.perspectiva; $('#cNorm').checked = !!OPC_PLANO.normalizadas; $('#sOrient').value = OPC_PLANO.orient || 'auto'; $('#cHojasPdf').checked = OPC_PLANO.hojasPiezas; $('#cOcultas').checked = OPC_PLANO.ocultas; $('#cCotas').checked = OPC_PLANO.cotas; $('#cCadenas').checked = OPC_PLANO.cadenas;
 }
 function cambioValores() { recalcular(); actualizarNodos(); pintarCables(); actualizarVistas(); }
 let tPlano = 0;
@@ -91,6 +91,8 @@ function iniciarBarra() {
   $$('#verHojas button').forEach(b => b.onclick = () => { OPC_PLANO.verHojas = b.dataset.h; $$('#verHojas button').forEach(x => x.classList.toggle('activo', x === b)); pintarPlano(); });
   $('#sHoja').onchange = e => { OPC_PLANO.hoja = e.target.value; plano(); };
   $('#sEscala').onchange = e => { OPC_PLANO.escala = e.target.value; plano(); };
+  $('#sOrient').onchange = e => { OPC_PLANO.orient = e.target.value; plano(); };
+  $('#cNorm').onchange = e => { OPC_PLANO.normalizadas = e.target.checked; plano(); };
   $('#cSeccion').onchange = e => { OPC_PLANO.seccion = e.target.checked; plano(); };
   $('#xSeccion').onchange = e => { OPC_PLANO.xSeccion = e.target.value; plano(); };
   $('#cPersp').onchange = e => { OPC_PLANO.perspectiva = e.target.checked; plano(); };
