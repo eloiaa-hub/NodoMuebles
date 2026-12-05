@@ -260,6 +260,24 @@ prueba('lógica: comparaciones en Expresión, Comparar, Si y «Cuántas» de Pue
   cierto(r.a === 'nogal,nogal' && r.b === 'lacado_blanco', 'puertas según el ancho: ' + r.a + ' / ' + r.b);
   cierto(!r.res && !p._err.length, p._err.join(' | '));
 });
+prueba('presupuesto: líneas, precios propios, tableros enteros, se guarda con el diseño y PDF', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  await p.evaluate(() => __app.cambiarPestanaVista('presupuesto')); await p.waitForTimeout(150);
+  const a = await p.evaluate(() => { const R = __app.calcularPresupuesto(); return { g: Object.keys(R.porGrupo), tot: R.total, base: R.base, coste: R.coste, n: R.L.length }; });
+  cierto(a.g.join() === 'Tablero,Canto,Herrajes,Mano de obra,Otros' && a.tot > 300, 'grupos: ' + JSON.stringify(a));
+  cierto(Math.abs(a.base - a.coste * 1.25) < .02 && Math.abs(a.tot - a.base * 1.21) < .02, 'margen e IVA');
+  const inp = p.locator('[data-pk^="m2:roble|19"]'); await inp.fill('100'); await inp.dispatchEvent('change'); await p.waitForTimeout(100);
+  await p.fill('#prHoras', '10'); await p.dispatchEvent('#prHoras', 'change'); await p.selectOption('#prModo', 'tableros'); await p.waitForTimeout(150);
+  const b = await p.evaluate(() => { const R = __app.calcularPresupuesto(), t = R.L.find(l => l.k === 'm2:roble|19'); return { p: t.p, c: t.c, h: R.horas, presu: __app.G().presu }; });
+  cierto(b.p === 100 && b.h === 10 && /tablero/.test(b.c) && b.presu.modo === 'tableros', 'precio propio, horas y tableros enteros: ' + JSON.stringify(b).slice(0, 200));
+  const f = await bajar(p, () => p.click('#bPresuPDF'));
+  const pdfjs = await require('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(f)) }).promise, t = (await (await doc.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
+  cierto(/PRESUPUESTO/.test(t) && /TOTAL/.test(t) && /Base imponible/.test(t), 'PDF: ' + t.slice(0, 120));
+  const g = await bajar(p, () => p.click('#bGuardar')), j = JSON.parse(fs.readFileSync(g, 'utf8'));
+  cierto(j.presu && j.presu.horas === 10 && j.presu.m2['roble|19'] === 100, 'guardado con el diseño');
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));

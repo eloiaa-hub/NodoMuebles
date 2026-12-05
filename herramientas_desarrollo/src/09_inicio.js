@@ -11,7 +11,7 @@ let tPlano = 0;
 function actualizarVistas() {
   construir3D();
   clearTimeout(tPlano);
-  tPlano = setTimeout(() => { if (pestanaVista === 'plano') pintarPlano(); if (pestanaVista === 'despiece') pintarDespiece(); if (pestanaVista === 'corte') pintarCorte(); }, 60);
+  tPlano = setTimeout(() => { if (pestanaVista === 'plano') pintarPlano(); if (pestanaVista === 'despiece') pintarDespiece(); if (pestanaVista === 'corte') pintarCorte(); if (pestanaVista === 'presupuesto') pintarPresupuesto(); }, 60);
   actualizarRevision();
   actualizarPasos();
   const b = cajaDe(MODELO, true), nErr = Object.values(RES).filter(r => r.est === 'error').length;
@@ -23,9 +23,9 @@ function actualizarVistas() {
 function cambiarPestanaVista(k) {
   pestanaVista = k;
   $$('#pestanasVista [data-v]').forEach(b => b.classList.toggle('activo', b.dataset.v === k));
-  $('#p3d').classList.toggle('oculto', k !== '3d'); $('#pPlano').classList.toggle('oculto', k !== 'plano'); $('#pDesp').classList.toggle('oculto', k !== 'despiece'); $('#pCorte').classList.toggle('oculto', k !== 'corte'); $('#pRevisar').classList.toggle('oculto', k !== 'revisar');
+  $('#p3d').classList.toggle('oculto', k !== '3d'); $('#pPlano').classList.toggle('oculto', k !== 'plano'); $('#pDesp').classList.toggle('oculto', k !== 'despiece'); $('#pCorte').classList.toggle('oculto', k !== 'corte'); $('#pRevisar').classList.toggle('oculto', k !== 'revisar'); $('#pPresu').classList.toggle('oculto', k !== 'presupuesto');
   $('#herr3d').classList.toggle('oculto', k !== '3d');
-  if (k === 'plano') pintarPlano(); if (k === 'despiece') pintarDespiece(); if (k === 'corte') pintarCorte(); if (k === 'revisar') pintarRevision(); if (k === '3d') redimensionar3D();
+  if (k === 'plano') pintarPlano(); if (k === 'despiece') pintarDespiece(); if (k === 'corte') pintarCorte(); if (k === 'revisar') pintarRevision(); if (k === 'presupuesto') pintarPresupuesto(); if (k === '3d') redimensionar3D();
 }
 function nuevoDiseno() {
   G = grafoEjemplo('Mueble nuevo', (N, C) => { const t = N('tablero', 0, 230), c = N('caja', 260, 20), s = N('salida', 560, 60); C(t, 't', c, 'tablero'); C(c, 'piezas', s, 'piezas'); });
@@ -73,7 +73,7 @@ function iniciarBarra() {
   $('#bDeshacer').onclick = deshacer; $('#bRehacer').onclick = rehacer;
   $('#bExportar').onclick = e => menuBoton(e.currentTarget, [
     ['🧊 OBJ (malla 3D, mm)', () => exportar('obj')], ['🧊 OBJ con materiales (.zip con .obj y .mtl)', () => exportar('objzip')], ['🖨 STL (impresión 3D, mm)', () => exportar('stl')], '-',
-    ['📐 Plano en DXF (vistas y cotas)', () => exportar('dxf')], ['✂ Piezas en DXF a tamaño real (CNC, láser)', () => exportar('dxfpiezas')], ['📄 Plano en PDF (con el despiece)', () => exportar('pdf')], ['📘 Instrucciones de montaje (PDF)', () => exportarMontaje()], ['🖼 Plano en SVG', () => exportar('svg')], '-',
+    ['📐 Plano en DXF (vistas y cotas)', () => exportar('dxf')], ['✂ Piezas en DXF a tamaño real (CNC, láser)', () => exportar('dxfpiezas')], ['📄 Plano en PDF (con el despiece)', () => exportar('pdf')], ['📘 Instrucciones de montaje (PDF)', () => exportarMontaje()], ['💶 Presupuesto (PDF)', () => exportarPresupuestoPDF()], ['🖼 Plano en SVG', () => exportar('svg')], '-',
     ['🧱 STEP (sólidos, para programas de CAD)', () => exportar('step')], '-', ['🎨 Proyecto para Boceto a Render 3D (.json)', () => exportar('boceto')], ['📏 Plano de taller para MUEBLECAD 2D (.json)', () => exportar('mueblecad')], '-',
     ['📋 Despiece en CSV (hoja de cálculo)', () => exportar('csv')], ['🗂 Modelo calculado en JSON (piezas y medidas)', () => exportar('modelo')], ['📷 Imagen de la vista 3D (PNG)', () => exportar('png')]]);
   $('#bFoto').onclick = dialogoFoto;
@@ -88,6 +88,7 @@ function iniciarBarra() {
   $('#cPersona').checked = verPersona; $('#cPersona').onchange = e => { verPersona = e.target.checked; try { localStorage.setItem('mueblesNodos.persona', verPersona ? '1' : '0'); } catch (er) { } ponerPersona(); encuadrar3D(); };
   $('#sEstatura').onchange = e => { OPC_COMPROBAR.estatura = +e.target.value; actualizarRevision(); ponerPersona(); render3D(); };
   $('#cErgo').onchange = e => { OPC_COMPROBAR.ergo = e.target.checked; actualizarRevision(); };
+  iniciarPresupuesto();
   $('#rPaso').oninput = e => { pasoVista = +e.target.value; aplicarPasoVista(true); };
   $('#rAbrir').oninput = e => { apertura = +e.target.value; aplicarApertura(); };
   $('#cCotas3d').onchange = e => { verCotas3D = e.target.checked; cotas3D(); render3D(); };
@@ -117,7 +118,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, leerContornoDXF, perfilPieza, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, calcularPresupuesto, exportarPresupuestoPDF, leerContornoDXF, perfilPieza, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

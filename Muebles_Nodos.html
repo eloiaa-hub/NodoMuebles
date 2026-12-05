@@ -45,7 +45,7 @@
   <div id="divisor" class="divisor" title="Arrastra para repartir el espacio"></div>
   <section id="vistas" class="vistas">
     <div class="barraVista">
-      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button><button data-v="corte">✂ Corte</button><button data-v="revisar" id="bRevision" class="revOk">✔ Revisado</button></div>
+      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button><button data-v="corte">✂ Corte</button><button data-v="presupuesto">💶 Presupuesto</button><button data-v="revisar" id="bRevision" class="revOk">✔ Revisado</button></div>
       <div id="herr3d" class="grupo">
         <div id="modos3d" class="segmentado">
           <button data-m="solido" class="activo" title="Sólido con aristas: rápido, para diseñar">Sólido</button>
@@ -103,6 +103,19 @@
         <button id="bCortePDF">📄 Hojas de corte</button><button id="bCorteDXF">📐 DXF tableros</button><button id="bGcode" class="primario">⚙ G-code</button>
       </div>
       <div id="zonaCorte" class="tablaDespiece"></div>
+    </div>
+    <div id="pPresu" class="panelVista oculto">
+      <div class="herrPlano">
+        <label>Cliente <input id="prCliente" style="width:150px" spellcheck="false"></label>
+        <label title="Tablero: los m² de las piezas más un desperdicio, o los tableros enteros que salen en el corte">Tablero <select id="prModo"><option value="m2">m² de piezas</option><option value="tableros">Tableros enteros</option></select></label>
+        <label>Desperdicio <input type="number" id="prDesp" min="0" step="1" style="width:48px"> %</label>
+        <label>€/hora <input type="number" id="prHora" min="0" step="1" style="width:56px"></label>
+        <label title="Vacío: estimadas">Horas <input type="number" id="prHoras" min="0" step="0.5" style="width:72px"></label>
+        <label>Margen <input type="number" id="prMargen" min="0" step="1" style="width:48px"> %</label>
+        <label>IVA <input type="number" id="prIva" min="0" step="1" style="width:44px"> %</label>
+        <span class="crece"></span><button id="bPresuPDF" class="primario">📄 PDF</button>
+      </div>
+      <div id="zonaPresu" class="tablaDespiece"></div>
     </div>
     <div id="pRevisar" class="panelVista oculto">
       <div class="herrPlano"><label title="Lo que pesa lo que se pone en las baldas, por metro cuadrado">Carga de las baldas <select id="sCarga"><option value="50">Ligera: ropa, objetos (50 kg/m²)</option><option value="100" selected>Libros (100 kg/m²)</option><option value="150">Pesada: vajilla, archivos (150 kg/m²)</option></select></label>
