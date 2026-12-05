@@ -1,4 +1,4 @@
-MUEBLES POR NODOS (versión 0.13, de prueba) · Por Eloi A.A.
+MUEBLES POR NODOS (versión 0.14, de prueba) · Por Eloi A.A.
 =========================================================
 
 Diseño paramétrico de muebles (de caja y de bastidor) con nodos, al estilo de Grasshopper:
@@ -12,7 +12,12 @@ Manual: ayuda/manual.html y ayuda/manual.pdf
 
 Exporta: diseño editable (.muebles.json), STEP, OBJ, OBJ+MTL (zip), STL, plano en DXF,
 piezas en DXF a tamaño real (CNC/láser), plano en PDF con despiece,
-instrucciones de montaje en PDF, SVG, CSV y PNG.
+instrucciones de montaje en PDF, presupuesto en PDF, etiquetas de piezas con QR,
+CSV de corte para optimizadores y seccionadoras, G-code, SVG, CSV y PNG.
+
+También: armarios (correderas, barra, cajones interiores), cocina (pies regulables,
+vitrinas abatibles), piezas con forma (esquinas, recortes, contornos de DXF, frentes
+curvos), nodos de lógica (Comparar, Si) y revisión de ergonomía.
 
 Para programar (herramientas_desarrollo):
   - El código está en herramientas_desarrollo/src/0*.js. Después de cambiarlo:
@@ -21,5 +26,5 @@ Para programar (herramientas_desarrollo):
   - Miniaturas:   NODE_PATH=$(npm root -g) node herramientas_desarrollo/miniaturas.js
   - Capturas del manual: node herramientas_desarrollo/capturas.js; PDF: node herramientas_desarrollo/manual_pdf.js
 
-Licencias: three.js y three-gpu-pathtracer (MIT, assets/js/*LICENSE*); maderas
+Licencias: three.js y three-gpu-pathtracer (MIT, assets/js/*LICENSE*); qrcode-generator de Kazuhiko Arase (MIT, cabecera de assets/js/qrcode.js); maderas
 escaneadas de Poly Haven (CC0, assets/texturas/pbr/LEEME.txt).

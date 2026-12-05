@@ -278,6 +278,24 @@ prueba('presupuesto: líneas, precios propios, tableros enteros, se guarda con e
   cierto(j.presu && j.presu.horas === 10 && j.presu.m2['roble|19'] === 100, 'guardado con el diseño');
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('etiquetas con QR y CSV para optimizadores y seccionadoras', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const n = await p.evaluate(() => __app.MODELO().filter(x => !(x.rol === 'tirador' || (x.rol === 'pata' && ['metal_negro', 'aluminio', 'laton', 'plastico_negro'].includes(x.mat)))).length);
+  const f = await bajar(p, () => p.evaluate(() => __app.exportarEtiquetas()));
+  const pdfjs = await require('pdfjs-dist/legacy/build/pdf.mjs'), doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(f)) }).promise;
+  let txt = ''; for (let i = 1; i <= doc.numPages; i++) txt += (await (await doc.getPage(i)).getTextContent()).items.map(i => i.str).join(' ') + ' ';
+  const etiq = (txt.match(/Aparador · \d+ de \d+/g) || []).length;
+  cierto(etiq === n && doc.numPages === Math.ceil(n / 24), 'etiquetas: ' + etiq + ' de ' + n + ', páginas ' + doc.numPages);
+  cierto((fs.readFileSync(f, 'latin1').match(/ re\n/g) || []).length > 200 * n, 'los QR son cuadritos vectoriales');
+  const q = await p.evaluate(() => { const d = __app.despiece(), F = d.filas[0]; return __app.textoQR({ f: F, p: F.piezas[0], i: 1 }); });
+  cierto(/^Aparador\|1\|/.test(q), 'texto del QR: ' + q);
+  for (const [t, cab, sep] of [['es', 'Largo;Ancho;Cantidad', ';'], ['int', 'Length,Width,Quantity', ','], ['secc', 'PEDIDO;PIEZA;MATERIAL', ';']]) {
+    const c = fs.readFileSync(await bajar(p, () => p.evaluate(t => __app.exportarCSVOptimizador(t), t)), 'utf8').replace(/^\ufeff/, '').trim().split(/\r\n/);
+    const filas = await p.evaluate(() => __app.filasOptimizador().length);
+    cierto(c[0].startsWith(cab) && c.length === filas + 1 && c.every(l => l.split(sep).length === c[0].split(sep).length || /"/.test(l)), 'CSV ' + t + ': ' + c.slice(0, 2).join(' / '));
+  }
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));

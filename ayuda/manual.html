@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.13 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.14 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -318,6 +318,8 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>Instrucciones de montaje (PDF)</td><td>Portada con el mueble y la lista de herrajes; después los pasos con dibujo, piezas, herrajes y consejo.</td><td>Entregar con el mueble en kit, o para el taller.</td></tr>
 <tr><td>Plano en SVG</td><td>El plano como imagen vectorial.</td><td>Inkscape, web.</td></tr>
 <tr><td>Despiece en CSV</td><td>La tabla del despiece con cantos, medidas de corte y taladros (separada por punto y coma).</td><td>Excel, LibreOffice Calc, presupuestos.</td></tr>
+<tr><td>🏷 Etiquetas de piezas (PDF)</td><td>Una etiqueta por pieza: número del despiece, nombre, medida final y de corte, material y veta, cantos dibujados (lado grueso = con canto), «1 de 2»… y un <b>código QR</b> con el mueble, el número, la pieza, las medidas, el material y la medida de corte. Hojas A4 de 24, 21 o 14 etiquetas, o rollo de 100 × 50 o 62 × 29 mm. «Empezar en la etiqueta» aprovecha una hoja ya empezada. También en el botón 🏷 de la pestaña Despiece.</td><td>Pegarlas en las piezas al cortarlas; leer el QR con el móvil.</td></tr>
+<tr><td>🪚 CSV de corte</td><td>Lista de corte a medida de corte (largo en la dirección de la veta, ancho, cantidad, material, grosor, etiqueta, veta y canto en cada lado: L1 y L2 los largos, A1 y A2 los cortos). Tres variantes: <b>optimizador</b> (punto y coma, coma decimal), <b>en inglés</b> (coma, punto decimal) y <b>seccionadora</b> (con pedido y número de pieza, en mayúsculas y sin acentos, ordenada por material y grosor). No lleva las piezas redondas ni el cristal.</td><td>Optimik, OptiCut, CutList Optimizer, MaxCut, seccionadoras (importación por columnas).</td></tr>
 <tr><td>Modelo en JSON</td><td>Las piezas calculadas con posición, medidas y material.</td><td>Otros programas.</td></tr>
 <tr><td>Imagen PNG</td><td>Lo que se ve en la vista 3D.</td><td>Presentaciones.</td></tr>
 </table>
@@ -358,6 +360,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.13 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.14 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>
