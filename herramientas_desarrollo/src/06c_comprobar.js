@@ -7,7 +7,7 @@ function solapan(a, b, tol) { return a.x < b.x + b.w - tol && b.x < a.x + a.w - 
 function seTocan(a, b, tol) { return a.x <= b.x + b.w + tol && b.x <= a.x + a.w + tol && a.y <= b.y + b.h + tol && b.y <= a.y + a.h + tol && a.z <= b.z + b.d + tol && b.z <= a.z + a.d + tol; }
 function comprobar(piezas) {
   const R = [], add = (nivel, msg, ps, consejo) => R.push({ nivel, msg, consejo, ids: (ps || []).map(p => p.id) });
-  const P = piezas.filter(p => p.forma !== 'cil' || p.rol === 'pata');
+  const P = piezas.filter(p => (p.forma !== 'cil' || p.rol === 'pata') && !(p.inc && p.inc.length));
   if (!P.length) return R;
   // 1. piezas que se meten unas en otras (con el mueble cerrado)
   const vistos = new Set();

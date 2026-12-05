@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.6 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.7 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -75,7 +75,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <h2 id="que">1. Qué es</h2>
 <p><b>Muebles por Nodos</b> sirve para diseñar muebles y sacar su modelo 3D, su plano acotado y su despiece. No se dibujan las piezas una a una: el mueble se <b>describe</b> con componentes (nodos) unidos por cables, como en <b>Grasshopper</b> para Rhino. Un nodo «Caja» hace el cuerpo del mueble, un nodo «Baldas» reparte baldas en el hueco que le da la caja, otro pone puertas, otro cajones…</p>
 <p>Como todo está conectado, el diseño es <b>paramétrico</b>: si cambias el ancho, el número de baldas o el grosor del tablero, se recalculan al momento todas las piezas, el plano, las cotas y el despiece. Es una forma distinta de pensar el mueble: primero cómo se construye (la caja, los huecos, lo que va en cada hueco) y luego las medidas.</p>
-<div class="caja">Esta primera versión trabaja con muebles de tipo <b>caja</b>: estanterías, aparadores, cómodas, mesitas, módulos de cocina, librerías… Las piezas son tableros rectos (y patas y tiradores).</div>
+<div class="caja">Trabaja con muebles de tipo <b>caja</b> (estanterías, aparadores, cómodas, mesitas, módulos de cocina, librerías…) y de <b>bastidor</b> (mesas y sillas). Las piezas son tableros y listones rectos, que pueden ir inclinados (patas abiertas, respaldos), además de patas y tiradores.</div>
 
 <h2 id="abrir">2. Abrir el programa</h2>
 <p>Abre <code>Muebles_Nodos.html</code> con doble clic (Chrome, Edge o Firefox). Funciona sin internet. La carpeta <code>assets</code> tiene que estar al lado del archivo HTML: dentro van el motor 3D, las texturas de madera escaneada y los ejemplos.</p>
@@ -128,6 +128,8 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>Borde naranja</td><td>Aviso: funciona, pero algo no cuadra (lo explica debajo).</td></tr>
 <tr><td>Cabecera roja</td><td>Error: no se puede construir (por ejemplo, no caben las baldas). El mensaje dice por qué.</td></tr>
 </table>
+<h3>Piezas inclinadas</h3>
+<p>Las patas abiertas de la Mesa y de la Base y el respaldo de la Silla son piezas inclinadas. Se ven en 3D, salen en el plano (con todas sus aristas, sin líneas ocultas), en el despiece (con sus medidas de pieza recta), en el STEP, el OBJ y el STL, y pasan inclinadas a Boceto a Render 3D. Las uniones y la revisión no las tienen en cuenta: los ensambles de las patas inclinadas se hacen mejor en Boceto.</p>
 <h3>Ordenar y plegar</h3>
 <p><b>⇶ Ordenar</b> coloca los nodos en columnas siguiendo los cables, sin que se monten. <b>▸ Plegar</b> deja los nodos solo con sus enchufes (los valores escritos y los ajustes se esconden); cada nodo tiene su propio ▾/▸ en la cabecera para plegarlo o abrirlo.</p>
 <h3>Moverse por el lienzo</h3>
@@ -175,8 +177,10 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>┃ Divisiones</td><td>Mueble o hueco, En huecos, Cantidad, Tablero, Reparto, Retranqueo → Mueble, Piezas, Huecos</td><td>Separadores verticales, con reparto de izquierda a derecha.</td></tr>
 <tr><td>◫ Puertas</td><td>Mueble o hueco, En huecos, Tablero, Holgura → Mueble, Piezas</td><td>Una (bisagras a la izquierda o a la derecha), dos, o abatible hacia arriba o hacia abajo. Montaje exterior (tapa los cantos) o interior (enrasada). Holgura: separación entre puertas; en los bordes queda la mitad. Tirador: barra, pomo o ninguno, en metal negro, aluminio o latón.</td></tr>
 <tr><td>☷ Cajones</td><td>Mueble o hueco, En huecos, Cantidad, Tablero frente, Tablero cajón, Reparto, Holgura → Mueble, Piezas</td><td>Frentes apilados y, detrás, la caja de cada cajón: dos laterales, delantera, trasera y fondo de 8 mm. Guías laterales (12,5 mm por lado) u ocultas (5 mm). El largo del cajón se redondea a 50 mm (largos de guía).</td></tr>
-<tr><td>⊥ Base</td><td>Mueble, Tablero zócalo, Alto, Retranqueo, Grueso pata → Piezas</td><td>Sube el mueble y le pone zócalo (frente, trasera y costados) o cuatro patas (seis si mide más de 1400 mm): cuadradas, redondas o de metal finas.</td></tr>
+<tr><td>⊥ Base</td><td>Mueble, Tablero zócalo, Alto, Retranqueo, Grueso pata → Piezas</td><td>Sube el mueble y le pone zócalo (frente, trasera y costados) o cuatro patas (seis si mide más de 1400 mm): cuadradas, redondas o de metal finas. Las patas se pueden abrir hacia fuera (Patas abiertas, en grados).</td></tr>
 <tr><td>⦿ Uniones</td><td>Mueble, Separación máx., Distancia al borde → Piezas</td><td>Pone taladros donde el canto de una pieza toca la cara de otra: espigas Ø8, minifix (en los extremos, con espigas entre medias) o tornillos Ø4 pasantes. También cazoletas Ø35 en las puertas con sus placas en el costado, y soportes Ø5 para las baldas móviles. Va al final de la cadena, antes del nodo Mueble.</td></tr>
+<tr><td>⊓ Mesa</td><td>Largo, Ancho, Alto, Tablero tapa, Madera patas, Sección pata, Alto faldón, Vuelo tapa, Patas abiertas (°) → Mueble, Piezas</td><td>Mesa de bastidor: tapa, cuatro patas de madera maciza y cuatro faldones entre las patas (10 mm metidos respecto a la cara de la pata). Las patas se pueden abrir hacia fuera hasta 15°; se alargan para seguir llegando al suelo.</td></tr>
+<tr><td>⑁ Silla</td><td>Ancho, Fondo, Alto asiento, Alto total, Tablero asiento, Madera, Sección pata, Respaldo (°) → Mueble, Piezas</td><td>Silla de bastidor: patas delanteras, patas traseras hasta el respaldo e inclinadas hacia atrás (con el faldón trasero y los dos listones del respaldo), faldones, travesaños laterales y asiento.</td></tr>
 <tr><td>▔ Encimera</td><td>Mueble, Tablero, vuelos → Piezas</td><td>Un tablero encima, con vuelo delante, a los lados y detrás.</td></tr>
 </table>
 <h3><span class="cat" style="background:#16897d">Transformar</span> <span class="cat" style="background:#7d4fa8">Listas</span> <span class="cat" style="background:#2c8c46">Salida</span></h3>
@@ -202,7 +206,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>Mira el <b>Plano</b> y el <b>Despiece</b>, y exporta lo que necesites.</li>
 </ol>
 <div class="caja">Los ejemplos (🪑 Ejemplos) están hechos así y se pueden cambiar: es la mejor forma de aprender. El ejemplo sustituye al diseño actual; con Deshacer (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) vuelves al tuyo.</div>
-<figure><img src="img/ejemplos.jpg" alt="Ejemplos" style="max-width:700px"><figcaption>Los ejemplos: estantería, cómoda, aparador, mesita, muebles de cocina, cocina con módulos y librería.</figcaption></figure>
+<figure><img src="img/ejemplos.jpg" alt="Ejemplos" style="max-width:700px"><figcaption>Los ejemplos: estantería, cómoda, aparador, mesita, muebles de cocina, cocina con módulos, mesa de comedor, mesa con cuatro sillas y librería.</figcaption></figure>
 
 <h2 id="v3d">10. La vista 3D</h2>
 <figure><img src="img/modos3d.jpg" alt="Modos de la vista 3D"><figcaption>Sólido, transparente, aristas y realista (con las puertas abiertas).</figcaption></figure>
@@ -312,12 +316,12 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <h2 id="limites">19. Límites de esta versión</h2>
 <ul>
-  <li>Solo muebles de tipo caja, con piezas rectas alineadas con los ejes (y patas, pomos y tiradores). Aún no hay piezas inclinadas, curvas ni ensambles (están en Boceto a Render 3D).</li>
+  <li>Muebles de caja y de bastidor con piezas rectas; las inclinadas solo como patas y respaldos. Aún no hay piezas curvas (frentes curvos, tapas redondeadas) ni ensambles de carpintería (están en Boceto a Render 3D).</li>
   <li>Los taladros de canto no salen en el G-code (necesitan taladro horizontal).</li>
   <li>Las listas son planas (no hay «árboles de datos» como en Grasshopper).</li>
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.6 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.7 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

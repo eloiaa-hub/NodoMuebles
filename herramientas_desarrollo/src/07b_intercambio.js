@@ -8,10 +8,9 @@ function poliedroPieza(p) {
     for (const e of [lo, hi]) for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, v = c.slice(); v[k] = e; v[o[0]] += r * Math.cos(a); v[o[1]] += r * Math.sin(a); V.push(v); }
     const F = [[...Array(N).keys()], [...Array(N).keys()].map(i => N + i)];
     for (let i = 0; i < N; i++) F.push([i, (i + 1) % N, N + (i + 1) % N, N + i]);
-    return { V, F };
+    return { V: V.map(v => puntoPieza(p, v)), F };
   }
-  const V = []; for (let i = 0; i < 8; i++) V.push([i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0]);
-  return { V, F: [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]] };
+  return { V: esquinasPieza(p), F: [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]] };
 }
 function textoSTEP() {
   const L = []; let id = 0;
@@ -78,7 +77,14 @@ function proyectoBoceto() {
       }
       grupo = porAbre.get(k);
     }
-    return { id: 'mn' + i, nombre: p.nombre, forma: p.forma === 'cil' ? 'cilindro' : 'caja', eje: p.forma === 'cil' ? p.eje : 'y', x: cm(p.x), y: cm(p.y), z: cm(p.z), w: cm(p.w), h: cm(p.h), d: cm(p.d),
+    // inclinada: en Boceto gira sobre su centro (pivote «centro»); el centro va donde queda tras los giros
+    let pos = [p.x, p.y, p.z], inc = null;
+    if (p.inc && p.inc.length) {
+      const c = puntoPieza(p, [p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2]); pos = [c[0] - p.w / 2, c[1] - p.h / 2, c[2] - p.d / 2];
+      const g = e => Math.round(p.inc.filter(r => r.eje === e).reduce((a, r) => a + r.ang, 0) * 18000 / Math.PI) / 100;
+      inc = { ax: g('x'), az: g('z'), piv: 'centro', horiz: false };
+    }
+    return { id: 'mn' + i, nombre: p.nombre, forma: p.forma === 'cil' ? 'cilindro' : 'caja', eje: p.forma === 'cil' ? p.eje : 'y', x: cm(pos[0]), y: cm(pos[1]), z: cm(pos[2]), w: cm(p.w), h: cm(p.h), d: cm(p.d), inc,
       material: mat, color: color || '#ffffff', acabado: 'satinado', veta: 'auto', canto: parseFloat(p.canto) || 0, visible: true, grupo,
       nucleo: m.tipo === 'madera' && p.mat !== 'contrachapado' ? 'aglomerado' : p.mat === 'dm' || p.mat.startsWith('lacado') ? 'mdf' : p.mat === 'contrachapado' ? 'contrachapado' : 'auto',
       cantos: 'ajuego', cantoMat: mat, cantoColor: '#222222', plano: null, contorno: null };

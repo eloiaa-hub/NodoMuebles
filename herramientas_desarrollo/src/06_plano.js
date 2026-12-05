@@ -20,8 +20,12 @@ function proyectar(p, vista) {
   return { u0: z0, u1: z1, v0: y0, v1: y1, dn: -x0, df: -x1, circ: p.forma === 'cil' && p.eje === 'x' }; // perfil izquierdo
 }
 // aristas visibles y ocultas de una vista (piezas como cajas alineadas con los ejes)
-function aristasVista(piezas, vista) {
+function aristasVista(todas, vista) {
+  const piezas = todas.filter(p => !(p.inc && p.inc.length)), inclinadas = todas.filter(p => p.inc && p.inc.length);
   const R = piezas.map(p => proyectar(p, vista)), vis = [], ocu = [], circ = [], E = .01;
+  const uv = v => vista === 'alzado' ? [v[0], v[1]] : vista === 'planta' ? [v[0], -v[2]] : [v[2], v[1]];
+  const sueltas = [];
+  for (const p of inclinadas) { const c = esquinasPieza(p); for (const [a, b] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) { const A = uv(c[a]), B = uv(c[b]); if (Math.hypot(A[0] - B[0], A[1] - B[1]) > .05) sueltas.push([A, B]); } }
   const tapan = (A, B) => B !== A && B.df >= A.dn - E;
   const tramos = (A, horiz, k, a, b) => { // segmento en v=k (horiz) o u=k, de a a b
     const iv = [];
@@ -40,7 +44,7 @@ function aristasVista(piezas, vista) {
     if (A.circ) { const c = [(A.u0 + A.u1) / 2, (A.v0 + A.v1) / 2], r = Math.min(A.u1 - A.u0, A.v1 - A.v0) / 2; const oculto = R.some(B => tapan(A, B) && c[0] > B.u0 && c[0] < B.u1 && c[1] > B.v0 && c[1] < B.v1); circ.push({ c, r, oculto }); continue; }
     tramos(A, true, A.v0, A.u0, A.u1); tramos(A, true, A.v1, A.u0, A.u1); tramos(A, false, A.u0, A.v0, A.v1); tramos(A, false, A.u1, A.v0, A.v1);
   }
-  return { vis: fusionarSegmentos(vis), ocu: fusionarSegmentos(ocu).filter(s => !vis.some(v => contiene(v, s))), circ };
+  return { vis: fusionarSegmentos(vis).concat(sueltas), ocu: fusionarSegmentos(ocu).filter(s => !vis.some(v => contiene(v, s))), circ };
 }
 const contiene = (a, b) => { const h = Math.abs(a[0][1] - a[1][1]) < .01; if (h !== (Math.abs(b[0][1] - b[1][1]) < .01)) return false; if (h) { if (Math.abs(a[0][1] - b[0][1]) > .01) return false; const [a0, a1] = [Math.min(a[0][0], a[1][0]), Math.max(a[0][0], a[1][0])]; return Math.min(b[0][0], b[1][0]) >= a0 - .01 && Math.max(b[0][0], b[1][0]) <= a1 + .01; } if (Math.abs(a[0][0] - b[0][0]) > .01) return false; const [a0, a1] = [Math.min(a[0][1], a[1][1]), Math.max(a[0][1], a[1][1])]; return Math.min(b[0][1], b[1][1]) >= a0 - .01 && Math.max(b[0][1], b[1][1]) <= a1 + .01; };
 function fusionarSegmentos(segs) { // junta los segmentos alineados que se tocan o se solapan (sin duplicados en el DXF)

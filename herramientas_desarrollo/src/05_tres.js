@@ -119,6 +119,11 @@ function pedirTexturasModelo() { for (const p of MODELO) { const m = infoMat(p.m
 
 /* ---------- geometría de una pieza ---------- */
 function hashTxt(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
+function matrizInc(p) { // giros de una pieza inclinada, como matriz
+  const M = new T.Matrix4();
+  for (const r of p.inc || []) { const t = new T.Matrix4().makeTranslation(...r.piv), ti = new T.Matrix4().makeTranslation(-r.piv[0], -r.piv[1], -r.piv[2]), R = r.eje === 'x' ? new T.Matrix4().makeRotationX(r.ang) : new T.Matrix4().makeRotationZ(r.ang); M.premultiply(ti).premultiply(R).premultiply(t); }
+  return M;
+}
 function geometriaPieza(p) {
   if (p.forma === 'cil') {
     const L = p.eje === 'x' ? p.w : p.eje === 'z' ? p.d : p.h, D = p.eje === 'x' ? Math.min(p.h, p.d) : p.eje === 'z' ? Math.min(p.w, p.h) : Math.min(p.w, p.d);
@@ -154,6 +159,7 @@ function construir3D() {
     const cx = p.x + p.w / 2, cy = p.y + p.h / 2, cz = p.z + p.d / 2, cont = new T.Group();
     if (p.abre && p.abre.t === 'g') { cont.position.fromArray(p.abre.p); malla.position.set(cx - p.abre.p[0], cy - p.abre.p[1], cz - p.abre.p[2]); }
     else malla.position.set(cx, cy, cz);
+    if (p.inc && p.inc.length) { malla.matrixAutoUpdate = false; malla.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
     cont.add(malla);
     if (verTaladros && p.taladros && p.taladros.length) { // taladros: discos oscuros sobre la cara
       const base = p.abre && p.abre.t === 'g' ? p.abre.p : [0, 0, 0];
@@ -166,7 +172,7 @@ function construir3D() {
     let aristas = null;
     if (modo3D !== 'realista') {
       aristas = new T.LineSegments(new T.EdgesGeometry(g, 25), new T.LineBasicMaterial({ color: oscuro ? 0xaab4bf : 0x30343a, transparent: modo3D === 'transp', opacity: modo3D === 'transp' ? .55 : 1 }));
-      aristas.position.copy(malla.position); cont.add(aristas);
+      aristas.position.copy(malla.position); if (p.inc && p.inc.length) { aristas.matrixAutoUpdate = false; aristas.matrix.copy(malla.matrix); } cont.add(aristas);
     }
     grupoModelo.add(cont); objPieza.set(p.id, { cont, malla, aristas, p });
   }
@@ -288,6 +294,7 @@ async function renderFoto(W, H, N, fondo, abre) {
       const cont = new T.Group(), m = new T.Mesh(g, mat), cx = p.x + p.w / 2, cy = p.y + p.h / 2, cz = p.z + p.d / 2;
       if (p.abre && p.abre.t === 'g') { cont.position.fromArray(p.abre.p); m.position.set(cx - p.abre.p[0], cy - p.abre.p[1], cz - p.abre.p[2]); cont.quaternion.setFromAxisAngle(new T.Vector3().fromArray(p.abre.a), p.abre.ang * apertura); }
       else { m.position.set(cx, cy, cz); if (p.abre && p.abre.t === 'c') cont.position.set(...p.abre.v.map(x => x * apertura)); }
+      if (p.inc && p.inc.length) { m.matrixAutoUpdate = false; m.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
       cont.add(m); cont.updateMatrixWorld(true);
       const gn = g.index ? g.toNonIndexed() : g.clone(); gn.applyMatrix4(m.matrixWorld); g.dispose();
       if (!porMat.has(mat)) porMat.set(mat, []); porMat.get(mat).push(gn);

@@ -1,7 +1,7 @@
-MUEBLES POR NODOS (versión 0.6, de prueba) · Por Eloi A.A.
+MUEBLES POR NODOS (versión 0.7, de prueba) · Por Eloi A.A.
 =========================================================
 
-Diseño paramétrico de muebles tipo caja con nodos, al estilo de Grasshopper:
+Diseño paramétrico de muebles (de caja y de bastidor) con nodos, al estilo de Grasshopper:
 componentes (caja, baldas, divisiones, puertas, cajones, base, encimera...) unidos
 por cables. Al cambiar un valor se recalculan el 3D, el plano y el despiece.
 

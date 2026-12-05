@@ -186,6 +186,16 @@ prueba('intercambio: STEP, proyecto de Boceto y paquete de MUEBLECAD', async ctx
   const f = await bajar(p, () => p.evaluate(() => __app.exportar('step')));
   cierto(fs.readFileSync(f, 'latin1').startsWith('ISO-10303-21;'), 'archivo STEP');
 });
+prueba('bastidor: mesa con patas abiertas, silla con respaldo inclinado y sus exportaciones', async ctx => {
+  const p = await abrir(ctx, 'mesa');
+  const r = await p.evaluate(() => { const M = __app.MODELO(), b = __app.cajaDe(M), pa = M.filter(x => x.rol === 'pata'), s = __app.textoSTEP();
+    return { n: M.length, patas: pa.length, inc: pa.every(x => x.inc && x.inc.length === 2), suelo: b.y0, alto: b.y1, solidos: (s.match(/MANIFOLD_SOLID_BREP\(/g) || []).length, desp: __app.despiece().filas.some(f => f.nombre === 'Pata'), rev: __app.REVISION().filter(x => x.nivel === 'error').length, esp: M.reduce((a, x) => a + (x.taladros || []).length, 0) }; });
+  cierto(r.n === 9 && r.patas === 4 && r.inc && Math.abs(r.suelo) < .5 && Math.abs(r.alto - 750) < .5, 'mesa: ' + JSON.stringify(r));
+  cierto(r.solidos === 9 && r.desp && !r.rev && r.esp > 10, 'mesa (STEP, despiece, revisión, espigas): ' + JSON.stringify(r));
+  const c = await p.evaluate(() => { __app.cargarEjemplo('comedor'); const M = __app.MODELO(); return { n: M.length, inc: M.filter(x => x.inc && x.inc.length).length, err: Object.values(__app.RES()).filter(r => r.est === 'error').length, pl: __app.generarPlano().ents.length }; });
+  cierto(c.n === 9 + 4 * 13 && c.inc === 4 * 5 && !c.err && c.pl > 100, 'comedor: ' + JSON.stringify(c));
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('guardar y abrir: el mismo mueble', async ctx => {
   const p = await abrir(ctx, 'aparador');
   const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));

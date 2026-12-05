@@ -19,7 +19,7 @@ function jsonModelo() {
 /* ---------- mallas (OBJ y STL) ---------- */
 function triangulosModelo() { // por pieza: { p, pos: Float32Array (x,y,z por vértice, 3 por triángulo), nor, uv } en mm, mueble cerrado
   return MODELO.map(p => {
-    const g = geometriaPieza(p); g.translate(p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2);
+    const g = geometriaPieza(p); g.translate(p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2); if (p.inc && p.inc.length) g.applyMatrix4(matrizInc(p));
     const gn = g.index ? g.toNonIndexed() : g; const r = { p, pos: gn.attributes.position.array.slice(), nor: gn.attributes.normal.array.slice(), uv: gn.attributes.uv ? gn.attributes.uv.array.slice() : null };
     g.dispose(); gn.dispose(); return r;
   });

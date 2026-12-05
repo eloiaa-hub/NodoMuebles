@@ -104,6 +104,26 @@ const EJEMPLOS = [
       const en = N('encimera', 1080, 60, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
       const sa = N('salida', 1340, 80); C(en, 'piezas', sa, 'piezas');
     }) },
+  { clave: 'mesa', nombre: 'Mesa de comedor', desc: 'Mesa de bastidor de fresno: tapa de 30, patas de 60 × 60 abiertas 4° hacia fuera y faldones con espigas.',
+    g: () => grafoEjemplo('Mesa de comedor', (N, C, D) => {
+      const la = D('Largo', 1800, 900, 2800, 0, 0), an = D('Ancho', 900, 600, 1200, 0, 70), ab = D('Patas abiertas', 4, 0, 12, 0, 140);
+      const tt = N('tablero', 0, 230, { mat: 'fresno', canto: '0', grosor: 30 }, 'Tapa fresno 30'), tm = N('tablero', 0, 340, { mat: 'fresno', canto: '0', grosor: 22 }, 'Fresno macizo 22');
+      const me = N('mesa', 260, 20, { alto: 750, pata: 60, faldon: 90, vuelo: 60 }); C(la, 'v', me, 'largo'); C(an, 'v', me, 'ancho'); C(ab, 'v', me, 'abre'); C(tt, 't', me, 'tapa'); C(tm, 't', me, 'madera');
+      const un = N('uniones', 520, 20, { union: 'espigas', bisagras: 'no' }); C(me, 'mueble', un, 'mueble');
+      const sa = N('salida', 780, 40); C(un, 'piezas', sa, 'piezas');
+    }) },
+  { clave: 'comedor', nombre: 'Mesa con cuatro sillas', desc: 'Una silla de haya con el respaldo inclinado, copiada con «Repetir» y colocada a cada lado con «Girar» y «Mover»; la mesa, de nogal.',
+    g: () => grafoEjemplo('Mesa con sillas', (N, C, D) => {
+      const tm = N('tablero', 0, 0, { mat: 'nogal', canto: '0', grosor: 30 }, 'Nogal 30'), th = N('tablero', 0, 120, { mat: 'haya', canto: '0', grosor: 20 }, 'Haya 20');
+      const me = N('mesa', 260, -40, { largo: 1600, ancho: 900, alto: 750, pata: 60, vuelo: 50 }); C(tm, 't', me, 'tapa'); C(tm, 't', me, 'madera');
+      const si = N('silla', 260, 300, { inc: 8 }); C(th, 't', si, 'tab'); C(th, 't', si, 'madera');
+      const re = N('repetir', 520, 300, { n: 2, dist: 700, dir: 'x' }); C(si, 'piezas', re, 'piezas');
+      const mv1 = N('mover', 780, 200, { x: 330, z: -300 }); C(re, 'piezas', mv1, 'piezas');
+      const gi = N('girar', 780, 420, { ang: '180' }); C(re, 'piezas', gi, 'piezas');
+      const mv2 = N('mover', 1040, 420, { x: 330, z: 770 }); C(gi, 'piezas', mv2, 'piezas');
+      const un = N('unir', 1040, 100); C(me, 'mueble', un, 'a'); C(mv1, 'piezas', un, 'b'); C(mv2, 'piezas', un, 'c');
+      const sa = N('salida', 1300, 120); C(un, 'piezas', sa, 'piezas');
+    }) },
   { clave: 'libreria', nombre: 'Librería con casillas', desc: 'Tres divisiones dan cuatro huecos y «Baldas» pone 2 en cada uno (trabaja con toda la lista, como en Grasshopper). El Panel muestra los huecos que quedan.',
     g: () => grafoEjemplo('Librería con casillas', (N, C, D) => {
       const an = D('Ancho', 1600, 800, 3000, 0, 0), al = D('Alto', 1200, 600, 2400, 0, 70), fo = D('Fondo', 330, 200, 500, 0, 140);

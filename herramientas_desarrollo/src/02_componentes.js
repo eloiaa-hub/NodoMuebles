@@ -23,10 +23,19 @@ function repartir(total, n, pesos) {
   const s = p.reduce((a, b) => a + b, 0);
   return p.map(v => s > 0 ? total * v / s : total / n);
 }
+/* piezas inclinadas: p.inc = [{ eje: 'x'|'z', ang (rad), piv: [x, y, z] }, …] (giros que se aplican en orden a la caja x, y, z, w, h, d) */
+function girarPunto(v, r) {
+  const c = Math.cos(r.ang), s = Math.sin(r.ang), d = [v[0] - r.piv[0], v[1] - r.piv[1], v[2] - r.piv[2]];
+  const q = r.eje === 'x' ? [d[0], d[1] * c - d[2] * s, d[1] * s + d[2] * c] : [d[0] * c - d[1] * s, d[0] * s + d[1] * c, d[2]];
+  return [q[0] + r.piv[0], q[1] + r.piv[1], q[2] + r.piv[2]];
+}
+const puntoPieza = (p, v) => (p.inc || []).reduce(girarPunto, v);
+function esquinasPieza(p) { const r = []; for (let i = 0; i < 8; i++) r.push(puntoPieza(p, [i & 1 ? p.x + p.w : p.x, i & 2 ? p.y + p.h : p.y, i & 4 ? p.z + p.d : p.z])); return r; }
 function cajaDe(piezas, sinHerrajes) {
   const b = { x0: Infinity, y0: Infinity, z0: Infinity, x1: -Infinity, y1: -Infinity, z1: -Infinity };
   for (const p of piezas) {
     if (sinHerrajes && p.rol === 'tirador') continue;
+    if (p.inc && p.inc.length) { for (const v of esquinasPieza(p)) { b.x0 = Math.min(b.x0, v[0]); b.y0 = Math.min(b.y0, v[1]); b.z0 = Math.min(b.z0, v[2]); b.x1 = Math.max(b.x1, v[0]); b.y1 = Math.max(b.y1, v[1]); b.z1 = Math.max(b.z1, v[2]); } continue; }
     b.x0 = Math.min(b.x0, p.x); b.y0 = Math.min(b.y0, p.y); b.z0 = Math.min(b.z0, p.z);
     b.x1 = Math.max(b.x1, p.x + p.w); b.y1 = Math.max(b.y1, p.y + p.h); b.z1 = Math.max(b.z1, p.z + p.d);
   }
@@ -38,6 +47,7 @@ function moverPieza(p, dx, dy, dz) {
   if (p.abre && p.abre.p) q.abre = Object.assign({}, p.abre, { p: [p.abre.p[0] + dx, p.abre.p[1] + dy, p.abre.p[2] + dz] });
   else if (p.abre && p.abre.g) q.abre = Object.assign({}, p.abre, { g: p.abre.g + '@' + Math.round(dx) + ',' + Math.round(dy) + ',' + Math.round(dz) });
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[0] + dx, t.c[1] + dy, t.c[2] + dz] }));
+  if (p.inc) q.inc = p.inc.map(r => Object.assign({}, r, { piv: [r.piv[0] + dx, r.piv[1] + dy, r.piv[2] + dz] }));
   return q;
 }
 // giro de 90° alrededor del eje vertical: (x, y, z) → (z, y, −x)
@@ -50,6 +60,7 @@ function girarPieza90(p) {
     q.abre = a;
   }
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[2], t.c[1], -t.c[0]], n: [t.n[2], t.n[1], -t.n[0]] }));
+  if (p.inc) q.inc = p.inc.map(r => ({ eje: r.eje === 'x' ? 'z' : 'x', ang: r.eje === 'x' ? -r.ang : r.ang, piv: [r.piv[2], r.piv[1], -r.piv[0]] }));
   return q;
 }
 function tirador(tipo, mat, cx, cy, zf, vertical, largo, abre) { // tirador centrado en (cx, cy) sobre la cara z = zf
@@ -311,7 +322,7 @@ comp('cajones', {
 comp('base', {
   n: 'Base', cat: 'mueble', ico: '⊥', desc: 'Pone el mueble sobre un zócalo o sobre patas: lo sube la altura indicada y añade las piezas de la base. Conéctale el mueble entero: la salida «Mueble» del último nodo de la cadena (o todas las piezas).',
   ent: [{ k: 'mueble', n: 'Mueble', t: 'piezas', multi: true, lista: true }, { k: 'tablero', n: 'Tablero zócalo', t: 'tablero' },
-    { k: 'alto', n: 'Alto', t: 'num', def: 100 }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 40 }, { k: 'grueso', n: 'Grueso pata', t: 'num', def: 40 }],
+    { k: 'alto', n: 'Alto', t: 'num', def: 100 }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 40 }, { k: 'grueso', n: 'Grueso pata', t: 'num', def: 40 }, { k: 'abre', n: 'Patas abiertas (°)', t: 'num', def: 0 }],
   sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'tipo', n: 'Base', tipo: 'sel', def: 'zocalo', ops: [['zocalo', 'Zócalo'], ['patas', 'Patas cuadradas'], ['redondas', 'Patas redondas'], ['metal', 'Patas de metal finas']] },
     { k: 'matPata', n: 'Material patas', tipo: 'sel', def: 'tablero', ops: () => [['tablero', 'El del tablero']].concat(OPC_MAT_HERRAJE, MAT_TABLERO.filter(k => MATERIALES[k].tipo === 'madera').map(k => [k, MATERIALES[k].n])) }],
@@ -331,8 +342,9 @@ comp('base', {
       const g = V.tipo === 'metal' ? Math.min(s, 22) : s, mat = V.matPata === 'tablero' ? tb.mat : V.matPata;
       const xs = [b.x0 + r, b.x1 - r - g]; if (b.x1 - b.x0 > 1400) xs.splice(1, 0, (b.x0 + b.x1) / 2 - g / 2);
       if (xs[1] <= xs[0]) ctx.error('El retranqueo es demasiado grande para el ancho del mueble');
+      const ab = clamp(I.abre[0] || 0, 0, 15) * Math.PI / 180, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       for (const x of xs) for (const z of [b.z0 + r, b.z1 - r - g])
-        out.push(pieza('Pata', 'pata', x, 0, z, g, A, g, V.tipo === 'metal' && V.matPata === 'tablero' ? 'metal_negro' : mat, V.tipo === 'patas' ? {} : { forma: 'cil', eje: 'y' }));
+        out.push(abrirPata(pieza('Pata', 'pata', x, 0, z, g, A, g, V.tipo === 'metal' && V.matPata === 'tablero' ? 'metal_negro' : mat, V.tipo === 'patas' ? {} : { forma: 'cil', eje: 'y' }), ab, cx, cz));
     }
     return { piezas: out };
   },
