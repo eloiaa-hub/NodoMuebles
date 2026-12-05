@@ -15,17 +15,19 @@ function pasosMontaje(piezas) {
     return { id, nodo: n, tit: (n && n.nom) || def.n, prio: n ? PRIORIDAD_PASO[n.tipo] || 3 : 9, orden: pos.get(id) ?? 999, piezas: ps };
   }).sort((a, b) => a.prio - b.prio || a.orden - b.orden);
   // contenido de cada paso: piezas agrupadas y herrajes (tiradores, patas de metal y los taladros de las piezas nuevas)
-  const montado = [];
+  const montado = [], vistosH = new Set();
   pasos.forEach((s, i) => {
-    const pz = new Map(), hz = new Map(), suma = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
+    const pz = new Map(), hz = new Map(), hz2 = new Map(), suma = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
     for (const p of s.piezas) {
       const m = infoMat(p.mat);
-      if (p.rol === 'tirador' || (p.rol === 'pata' && (m.tipo === 'metal' || p.mat === 'plastico_negro'))) { suma(hz, p.nombre); continue; }
+      sumaHerr(hz2, p, vistosH);
+      if (esHerraje(p)) { suma(hz, p.nombre); continue; }
       suma(pz, p.nombre.replace(/ \d+$/, '') + (numDe.has(p) ? ' (nº ' + numDe.get(p) + ')' : ''));
     }
     // herrajes de las uniones: lo que hay montado tras este paso menos lo que había antes (cada espiga se cuenta al juntar sus dos piezas)
     const antes = new Map(herrajesDeTaladros(montado).map(h => [h.nombre, h.n])); montado.push(...s.piezas);
     for (const h of herrajesDeTaladros(montado)) { const n = h.n - (antes.get(h.nombre) || 0); if (n > 0) suma(hz, h.nombre, n); }
+    for (const h of hz2.values()) suma(hz, h.nombre + (h.medidas ? ' (' + h.medidas + ')' : ''), h.n);
     s.num = i + 1; s.lPiezas = [...pz.entries()].map(([k, n]) => n + ' × ' + k); s.lHerrajes = [...hz.entries()].map(([k, n]) => n + ' × ' + k);
     s.texto = consejoPaso(s);
   });

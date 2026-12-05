@@ -71,9 +71,10 @@ function proyectoBoceto() {
         const g = 'g' + (++ng), a = p.abre;
         let mov = { tipo: 'ninguno', valor: 0 };
         if (a.t === 'c') mov = { tipo: 'cajon', valor: cm(Math.hypot(...a.v)) };
+        else if (a.t === 'd') mov = { tipo: 'ninguno', valor: 0 };
         else if (a.a[1]) mov = { tipo: a.ang < 0 ? 'izq' : 'der', valor: Math.round(Math.abs(a.ang) * 180 / Math.PI) };
         else mov = { tipo: a.ang < 0 ? 'arriba' : 'abajo', valor: Math.round(Math.abs(a.ang) * 180 / Math.PI) };
-        grupos[g] = { nombre: a.t === 'c' ? 'Cajón ' + (++nCa) : 'Puerta ' + (++nPu), mov, plegado: true }; porAbre.set(k, g);
+        grupos[g] = { nombre: a.t === 'c' ? 'Cajón ' + (++nCa) : a.t === 'd' ? 'Corredera ' + (++nPu) : 'Puerta ' + (++nPu), mov, plegado: true }; porAbre.set(k, g);
       }
       grupo = porAbre.get(k);
     }
@@ -100,7 +101,7 @@ function paqueteMueblecad() {
   const piezas = [], fuera = [];
   for (const p of MODELO) {
     const m = infoMat(p.mat);
-    if (p.forma === 'cil' || m.tipo === 'metal' || p.rol === 'tirador') { fuera.push(p.nombre); continue; }
+    if (p.forma === 'cil' || m.tipo === 'metal' || esHerraje(p)) { fuera.push(p.nombre); continue; }
     const pp = piezaPlana(p, true), M = medidasPieza(p), E = ejesPieza(p), t = pp.cantos.t, lado = (k, s) => pp.cantos.caras.some(([kk, ss]) => kk === k && ss === s) ? t : 0;
     const tal = pp.taladros.map(h => h.cara === 'canto' ? { tipo: 'canto', a: mm(h.u), b: mm(h.v), dir: { x: h.du, y: h.dv }, d: h.d, prof: h.prof, nom: TALADRO[h.tipo] ? TALADRO[h.tipo].n : h.tipo }
       : { a: mm(h.u), b: mm(h.v), d: h.d, prof: h.pasante ? M.grueso : h.prof, cara: h.cara, nom: TALADRO[h.tipo] ? TALADRO[h.tipo].n : h.tipo });

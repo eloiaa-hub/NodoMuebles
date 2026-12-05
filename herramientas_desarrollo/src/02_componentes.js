@@ -11,6 +11,9 @@ function comp(tipo, def) { def.tipo = tipo; def.ent = def.ent || []; def.sal = d
 
 /* ---------- ayudas de geometría ---------- */
 function pieza(nombre, rol, x, y, z, w, h, d, mat, extra) { return Object.assign({ _t: 'pieza', nombre, rol, x, y, z, w, h, d, mat }, extra || {}); }
+// herrajes: lo que se compra hecho (tiradores, barras de colgar, perfiles, patas de metal o plástico); no se corta del tablero
+const ROL_HERRAJE = ['tirador', 'perfil', 'barra'];
+const esHerraje = p => ROL_HERRAJE.includes(p.rol) || (p.rol === 'pata' && infoMat(p.mat).tipo === 'metal');
 function hueco(x, y, z, w, h, d, cubre) { return { _t: 'hueco', x, y, z, w, h, d, cubre: Object.assign({ i: 0, d: 0, a: 0, b: 0 }, cubre || {}) }; }
 function cadaUno(listas, fn) { // empareja por «lista más larga»; si falta una lista, no hay resultado
   if (listas.some(l => !l || !l.length)) return [];
@@ -242,7 +245,9 @@ comp('divisiones', {
   },
 });
 // marco de un frente (puerta o cajón) sobre un hueco: exterior (tapa los cantos) o interior (enrasado)
+const SUPLEMENTO = 25, RETRO_DENTRO = 25; // cajones interiores: listón a cada lado (para librar las bisagras) y frente metido 25 mm
 function marcoFrente(h, montaje, g, t) {
+  if (montaje === 'dentro') return { x0: h.x + SUPLEMENTO + g / 2, x1: h.x + h.w - SUPLEMENTO - g / 2, y0: h.y + Math.max(g / 2, 20), y1: h.y + h.h - g / 2, z0: h.z + h.d - RETRO_DENTRO - t };
   if (montaje === 'interior') return { x0: h.x + g / 2, x1: h.x + h.w - g / 2, y0: h.y + g / 2, y1: h.y + h.h - g / 2, z0: h.z + h.d - t };
   return { x0: h.x - h.cubre.i + g / 2, x1: h.x + h.w + h.cubre.d - g / 2, y0: h.y - h.cubre.b + g / 2, y1: h.y + h.h + h.cubre.a - g / 2, z0: h.z + h.d };
 }
@@ -253,6 +258,7 @@ comp('puertas', {
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'num', n: 'Puertas', tipo: 'sel', def: '2', ops: [['2', 'Dos puertas'], ['1i', 'Una, bisagras a la izquierda'], ['1d', 'Una, bisagras a la derecha'], ['arriba', 'Abatible hacia arriba'], ['abajo', 'Abatible hacia abajo']] },
     { k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasada)']] },
+    { k: 'hoja', n: 'Hoja', tipo: 'sel', def: 'tablero', ops: [['tablero', 'Tablero'], ['vitrina', 'Vitrina: marco con cristal'], ['cristal', 'Cristal templado (sin marco)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
     return enHuecos(I, ctx, [I.tablero, I.hol], (h, tb, g) => {
@@ -271,10 +277,11 @@ comp('puertas', {
         else if (o.bis === 'd') { abre = { t: 'g', p: [o.x1, 0, zpiv], a: [0, 1, 0], ang: ABRE }; if (hojas.length > 1) nom = 'Puerta derecha'; }
         else if (o.bis === 'arriba') { abre = { t: 'g', p: [0, m.y1, zpiv], a: [1, 0, 0], ang: -ABRE }; nom = 'Puerta abatible'; }
         else { abre = { t: 'g', p: [0, m.y0, zpiv], a: [1, 0, 0], ang: Math.PI / 2 }; nom = 'Puerta abatible'; }
-        piezas.push(pieza(nom, 'puerta', o.x0, m.y0, m.z0, o.x1 - o.x0, H_, t, tb.mat, { canto: tb.canto, cantoTodos: tb.todos, abre }));
-        const W_ = o.x1 - o.x0;
-        if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - 40 : o.x0 + 40, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
-        else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + 40 : m.y1 - 40, zf, false, Math.min(160, W_ - 80), abre));
+        if (o.bis === 'arriba' || o.bis === 'abajo') abre.herr = [{ nombre: 'Compás de abatible', n: 2, medidas: o.bis === 'arriba' ? 'con freno' : 'con retención' }];
+        piezas.push(...hojaPuerta(V.hoja, nom, o.x0, m.y0, m.z0, o.x1 - o.x0, H_, t, tb, abre));
+        const W_ = o.x1 - o.x0, mt = V.hoja === 'vitrina' ? marcoVitrina(W_, H_) / 2 : 40;
+        if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - mt : o.x0 + mt, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
+        else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + mt : m.y1 - mt, zf, false, Math.min(160, W_ - 80), abre));
       }
       return { piezas, huecos: [h] }; // detrás de las puertas el hueco sigue libre (para baldas)
     });
@@ -285,7 +292,7 @@ comp('cajones', {
   ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
     { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
-  aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)']] },
+  aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)'], ['dentro', 'Dentro, detrás de puertas']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
@@ -293,16 +300,18 @@ comp('cajones', {
       const piezas = [];
       n = Math.max(1, Math.round(n));
       const tcj = I.caja[0] || { mat: tf.mat, grosor: 16, canto: tf.canto, cantoTodos: tf.todos }, tc = tcj.grosor, fg = 8, gl = +V.guia, t = tf.grosor;
-      const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'interior' ? m.z0 : h.z + h.d;
+      const dentro = V.montaje === 'dentro', sup = dentro ? SUPLEMENTO : 0;
+      const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'exterior' ? h.z + h.d : m.z0;
       const alturas = repartir(m.y1 - m.y0 - (n - 1) * g, n, I.reparto);
       let L = zcaja - h.z - 10; if (L >= 250) L = Math.floor(L / 50) * 50;
       if (L < 120) ctx.error('El hueco tiene poco fondo para un cajón (' + fmt(h.d) + ' mm)');
-      const bx0 = h.x + gl, bx1 = h.x + h.w - gl;
+      const bx0 = h.x + sup + gl, bx1 = h.x + h.w - sup - gl;
+      if (dentro) for (const x of [h.x, h.x + h.w - sup]) piezas.push(pieza('Suplemento de guía', 'suplemento', x, h.y, zcaja - L, sup, h.h, L, tcj.mat, { canto: '0' }));
       if (bx1 - bx0 < 2 * tc + 40) ctx.error('El hueco es demasiado estrecho para el cajón');
       let y = m.y0;
       for (let k = 0; k < n; k++) {
         const fy0 = y, fy1 = y + alturas[k]; y = fy1 + g;
-        const abre = { t: 'c', v: [0, 0, Math.round(L * .8)], g: 'c' + Math.round(h.x) + '_' + Math.round(fy0) }; // g: para saber qué piezas son del mismo cajón
+        const abre = { t: 'c', v: [0, 0, Math.round(L * .8)], g: 'c' + Math.round(h.x) + '_' + Math.round(fy0) }; if (dentro) abre.dentro = true; // g: para saber qué piezas son del mismo cajón
         const sy0 = Math.max(h.y, fy0), sy1 = Math.min(h.y + h.h, fy1), by = sy0 + 12;
         let hc = clamp(sy1 - sy0 - 40, 40, 250); if (by + fg + hc > sy1 - 6) hc = sy1 - 6 - by - fg;
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');
@@ -313,7 +322,8 @@ comp('cajones', {
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
-        piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
+        if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
+        abre.herr = [{ nombre: V.guia === '5' ? 'Guía oculta de cajón (par)' : 'Guía lateral de cajón (par)', n: 1, medidas: L + ' mm' }];
       }
       return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones
     });
@@ -324,7 +334,7 @@ comp('base', {
   ent: [{ k: 'mueble', n: 'Mueble', t: 'piezas', multi: true, lista: true }, { k: 'tablero', n: 'Tablero zócalo', t: 'tablero' },
     { k: 'alto', n: 'Alto', t: 'num', def: 100 }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 40 }, { k: 'grueso', n: 'Grueso pata', t: 'num', def: 40 }, { k: 'abre', n: 'Patas abiertas (°)', t: 'num', def: 0 }],
   sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
-  aj: [{ k: 'tipo', n: 'Base', tipo: 'sel', def: 'zocalo', ops: [['zocalo', 'Zócalo'], ['patas', 'Patas cuadradas'], ['redondas', 'Patas redondas'], ['metal', 'Patas de metal finas']] },
+  aj: [{ k: 'tipo', n: 'Base', tipo: 'sel', def: 'zocalo', ops: [['zocalo', 'Zócalo'], ['patas', 'Patas cuadradas'], ['redondas', 'Patas redondas'], ['metal', 'Patas de metal finas'], ['regulables', 'Pies regulables y zócalo (cocina)']] },
     { k: 'matPata', n: 'Material patas', tipo: 'sel', def: 'tablero', ops: () => [['tablero', 'El del tablero']].concat(OPC_MAT_HERRAJE, MAT_TABLERO.filter(k => MATERIALES[k].tipo === 'madera').map(k => [k, MATERIALES[k].n])) }],
   calc(I, V, ctx) {
     const P = I.mueble, b = cajaDe(P, true), tb = I.tablero[0], A = I.alto[0], r = I.retr[0], s = I.grueso[0];
@@ -338,6 +348,13 @@ comp('base', {
       out.push(pieza('Zócalo trasero', 'zocalo', b.x0, 0, b.z0, b.x1 - b.x0, A, t, tb.mat, { canto: '0' }));
       out.push(pieza('Zócalo lateral', 'zocalo', b.x0, 0, b.z0 + t, t, A, zf - b.z0 - 2 * t, tb.mat, { canto: '0' }));
       out.push(pieza('Zócalo lateral', 'zocalo', b.x1 - t, 0, b.z0 + t, t, A, zf - b.z0 - 2 * t, tb.mat, { canto: '0' }));
+    } else if (V.tipo === 'regulables') {
+      // pies de plástico regulables (Ø 40) y un zócalo delante, con clips, retranqueado
+      const zf = b.z1 - r, d = 40, xs = [b.x0 + 30, b.x1 - 30 - d];
+      for (let k = 1, nm = Math.floor((b.x1 - b.x0) / 650); k < nm; k++) xs.splice(k, 0, b.x0 + k * (b.x1 - b.x0) / nm - d / 2);
+      if (zf - t - 30 - d < b.z0 + 40) ctx.error('El retranqueo es demasiado grande');
+      for (const x of xs) for (const z of [b.z0 + 40, zf - t - 30 - d]) out.push(pieza('Pie regulable', 'pata', x, 0, z, d, A, d, 'plastico_negro', { forma: 'cil', eje: 'y' }));
+      out.push(pieza('Zócalo frontal', 'zocalo', b.x0, 0, zf - t, b.x1 - b.x0, A, t, tb.mat, { canto: tb.canto, cantoTodos: tb.todos, herr: [{ nombre: 'Clip de zócalo', n: xs.length, medidas: '' }] }));
     } else {
       const g = V.tipo === 'metal' ? Math.min(s, 22) : s, mat = V.matPata === 'tablero' ? tb.mat : V.matPata;
       const xs = [b.x0 + r, b.x1 - r - g]; if (b.x1 - b.x0 > 1400) xs.splice(1, 0, (b.x0 + b.x1) / 2 - g / 2);

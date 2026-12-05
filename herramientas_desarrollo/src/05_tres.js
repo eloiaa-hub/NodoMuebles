@@ -182,7 +182,7 @@ function aplicarApertura() {
   for (const o of objPieza.values()) {
     const a = o.p.abre; if (!a) continue;
     if (a.t === 'g') o.cont.quaternion.setFromAxisAngle(new T.Vector3().fromArray(a.a), a.ang * apertura);
-    else if (a.t === 'c') o.cont.position.set(a.v[0] * apertura, a.v[1] * apertura, a.v[2] * apertura);
+    else if (a.t === 'c' || a.t === 'd') o.cont.position.set(a.v[0] * apertura, a.v[1] * apertura, a.v[2] * apertura);
   }
   render3D();
 }
@@ -295,7 +295,7 @@ async function renderFoto(W, H, N, fondo, abre) {
       const mat = materialPara(p.mat, 'realista', false), g = geometriaPieza(p); if (mat.userData.cm) escalaUV(g, mat.userData.cm);
       const cont = new T.Group(), m = new T.Mesh(g, mat), cx = p.x + p.w / 2, cy = p.y + p.h / 2, cz = p.z + p.d / 2;
       if (p.abre && p.abre.t === 'g') { cont.position.fromArray(p.abre.p); m.position.set(cx - p.abre.p[0], cy - p.abre.p[1], cz - p.abre.p[2]); cont.quaternion.setFromAxisAngle(new T.Vector3().fromArray(p.abre.a), p.abre.ang * apertura); }
-      else { m.position.set(cx, cy, cz); if (p.abre && p.abre.t === 'c') cont.position.set(...p.abre.v.map(x => x * apertura)); }
+      else { m.position.set(cx, cy, cz); if (p.abre && (p.abre.t === 'c' || p.abre.t === 'd')) cont.position.set(...p.abre.v.map(x => x * apertura)); }
       if (p.inc && p.inc.length) { m.matrixAutoUpdate = false; m.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
       cont.add(m); cont.updateMatrixWorld(true);
       const gn = g.index ? g.toNonIndexed() : g.clone(); gn.applyMatrix4(m.matrixWorld); g.dispose();

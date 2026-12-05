@@ -76,7 +76,7 @@ prueba('deslizador y entradas: el mueble se recalcula; errores en el nodo', asyn
 prueba('listas: elemento, serie y mover; una caja por cada número', async ctx => {
   const p = await abrir(ctx, 'cocina');
   const n = await p.evaluate(() => __app.MODELO().filter(x => x.rol === 'lateral').length);
-  cierto(n === 6, 'laterales: ' + n);
+  cierto(n === 12, 'laterales (3 bajos y 3 altos): ' + n);
   const ap = await p.evaluate(k => { __app.cargarEjemplo('aparador'); return __app.MODELO().filter(x => x.rol === 'frente').length + ',' + __app.MODELO().filter(x => x.rol === 'puerta').length; });
   cierto(ap === '3,2', 'aparador: ' + ap);
   const lib = await p.evaluate(() => { __app.cargarEjemplo('libreria'); return __app.MODELO().filter(x => x.rol === 'balda').length; });
@@ -196,6 +196,23 @@ prueba('ergonomía: baldas altas, cajones altos, mesa y silla, persona a escala'
   await p.evaluate(() => __app.cambiarPestanaVista('3d')); await p.check('#cPersona'); await p.waitForTimeout(100);
   const h = await p.evaluate(() => __app.altoPersona());
   cierto(Math.abs(h - 1550) < 40, 'persona: ' + h);
+  cierto(!p._err.length, p._err.join(' | '));
+});
+prueba('armarios y cocina: correderas, barra, cajones interiores, vitrinas abatibles y pies regulables', async ctx => {
+  const p = await abrir(ctx, 'armario');
+  const r = await p.evaluate(() => { const M = __app.MODELO(), roles = {}; M.forEach(x => roles[x.rol] = (roles[x.rol] || 0) + 1);
+    const h = __app.despiece().herrajes.map(x => x.n + '×' + x.nombre), co = M.filter(x => x.rol === 'corredera'), fr = M.find(x => x.rol === 'frente'), pu = co[0];
+    return { roles, h, rev: __app.comprobar(M).filter(x => x.nivel === 'error').map(x => x.msg), dentro: fr.z + fr.d < Math.min(...co.map(x => x.z)), mov: co.map(x => x.abre.v[0]) }; });
+  cierto(r.roles.corredera === 2 && r.roles.perfil === 2 && r.roles.barra === 1 && r.roles.suplemento === 2, 'piezas: ' + JSON.stringify(r.roles));
+  cierto(r.h.includes('2×Soporte de barra') && r.h.includes('2×Juego de ruedas de corredera') && r.h.some(x => /Guía oculta/.test(x)), 'herrajes: ' + r.h);
+  cierto(!r.rev.length, 'errores en el armario: ' + r.rev);
+  cierto(r.dentro && r.mov.filter(v => v).length === 1, 'cajones detrás de las correderas / una hoja se mueve: ' + JSON.stringify(r));
+  await p.evaluate(() => __app.cargarEjemplo('cocina')); await p.waitForTimeout(150);
+  const c = await p.evaluate(() => { const M = __app.MODELO(); return { cris: M.filter(x => x.rol === 'cristal').length, marco: M.filter(x => x.rol === 'marco').length, pies: M.filter(x => x.nombre === 'Pie regulable').length,
+    h: __app.despiece().herrajes.map(x => x.n + '×' + x.nombre), corte: __app.optimizarCorte().filter(g => /Cristal/.test(g.mat || '')).length }; });
+  cierto(c.cris === 3 && c.marco === 9 && c.pies === 6, 'vitrinas y pies: ' + JSON.stringify(c));
+  cierto(c.h.includes('6×Compás de abatible') && c.h.includes('3×Clip de zócalo'), 'herrajes de cocina: ' + c.h);
+  cierto(c.corte === 0, 'el cristal no va al corte del tablero');
   cierto(!p._err.length, p._err.join(' | '));
 });
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {

@@ -9,7 +9,7 @@ function ejesPieza(p) {
 // cantos chapados: lista de caras de canto (eje y lado) y cuántos van en los lados largos (L) y en los cortos (A)
 function cantosPieza(p) {
   const t = parseFloat(p.canto) || 0, r = { t, caras: [], L: 0, A: 0 };
-  if (!t || p.forma === 'cil' || ['tirador', 'pata', 'trasera', 'zocalo', 'fondocajon'].includes(p.rol)) return r;
+  if (!t || p.forma === 'cil' || ['tirador', 'pata', 'trasera', 'zocalo', 'fondocajon', 'perfil', 'barra', 'cristal', 'suplemento'].includes(p.rol)) return r;
   const E = ejesPieza(p), en = [E.l, E.a];
   let caras = [];
   if (p.cantoTodos || p.rol === 'puerta' || p.rol === 'frente') caras = en.flatMap(k => [[k, -1], [k, 1]]);
@@ -33,7 +33,7 @@ const TALADRO = {
   espiga: { n: 'Espiga Ø8 × 35', d: 8 }, minifix: { n: 'Minifix Ø15', d: 15 }, perno: { n: 'Perno de minifix', d: 5 }, pasoperno: { n: 'Paso del perno Ø8', d: 8 }, tornillo: { n: 'Tornillo Ø4', d: 4 }, piloto: { n: 'Taladro guía Ø3', d: 3 },
   cazoleta: { n: 'Cazoleta de bisagra Ø35', d: 35 }, placa: { n: 'Placa de bisagra', d: 5 }, soporte: { n: 'Soporte de balda Ø5', d: 5 },
 };
-const unibles = p => p.forma !== 'cil' && !p.movil && !(p.inc && p.inc.length) && !['tirador', 'pata', 'trasera', 'puerta', 'frente', 'fondocajon'].includes(p.rol);
+const unibles = p => p.forma !== 'cil' && !p.movil && !(p.inc && p.inc.length) && !['tirador', 'pata', 'trasera', 'puerta', 'frente', 'fondocajon', 'marco', 'cristal', 'corredera', 'perfil', 'barra', 'suplemento'].includes(p.rol);
 function uniones(piezas, V, sep, borde, ctx) {
   const P = piezas.map(p => Object.assign({}, p, { taladros: (p.taladros || []).slice() })), E = 0.05;
   const bb = cajaDe(P), centro = bb ? [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, (bb.z0 + bb.z1) / 2] : [0, 0, 0];

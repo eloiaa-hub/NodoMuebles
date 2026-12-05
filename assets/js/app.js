@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.9';
+const VERSION = '0.10';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -34,6 +34,7 @@ const MATERIALES = {
   metal_negro: { n: 'Metal negro', tipo: 'metal', hex: '#2a2c2f', rough: .45, metal: .55 },
   aluminio: { n: 'Aluminio', tipo: 'metal', hex: '#c3c6ca', rough: .32, metal: 1 },
   laton: { n: 'Latón', tipo: 'metal', hex: '#c8a25a', rough: .28, metal: 1 },
+  plastico_negro: { n: 'Plástico negro', tipo: 'metal', hex: '#1e1f21', rough: .6, metal: 0 },
   cristal: { n: 'Cristal', tipo: 'cristal', hex: '#dcebe7' },
 };
 const MAT_TABLERO = Object.keys(MATERIALES).filter(k => !['metal', 'cristal'].includes(MATERIALES[k].tipo)).concat(['cristal']);
@@ -108,6 +109,9 @@ function comp(tipo, def) { def.tipo = tipo; def.ent = def.ent || []; def.sal = d
 
 /* ---------- ayudas de geometría ---------- */
 function pieza(nombre, rol, x, y, z, w, h, d, mat, extra) { return Object.assign({ _t: 'pieza', nombre, rol, x, y, z, w, h, d, mat }, extra || {}); }
+// herrajes: lo que se compra hecho (tiradores, barras de colgar, perfiles, patas de metal o plástico); no se corta del tablero
+const ROL_HERRAJE = ['tirador', 'perfil', 'barra'];
+const esHerraje = p => ROL_HERRAJE.includes(p.rol) || (p.rol === 'pata' && infoMat(p.mat).tipo === 'metal');
 function hueco(x, y, z, w, h, d, cubre) { return { _t: 'hueco', x, y, z, w, h, d, cubre: Object.assign({ i: 0, d: 0, a: 0, b: 0 }, cubre || {}) }; }
 function cadaUno(listas, fn) { // empareja por «lista más larga»; si falta una lista, no hay resultado
   if (listas.some(l => !l || !l.length)) return [];
@@ -339,7 +343,9 @@ comp('divisiones', {
   },
 });
 // marco de un frente (puerta o cajón) sobre un hueco: exterior (tapa los cantos) o interior (enrasado)
+const SUPLEMENTO = 25, RETRO_DENTRO = 25; // cajones interiores: listón a cada lado (para librar las bisagras) y frente metido 25 mm
 function marcoFrente(h, montaje, g, t) {
+  if (montaje === 'dentro') return { x0: h.x + SUPLEMENTO + g / 2, x1: h.x + h.w - SUPLEMENTO - g / 2, y0: h.y + Math.max(g / 2, 20), y1: h.y + h.h - g / 2, z0: h.z + h.d - RETRO_DENTRO - t };
   if (montaje === 'interior') return { x0: h.x + g / 2, x1: h.x + h.w - g / 2, y0: h.y + g / 2, y1: h.y + h.h - g / 2, z0: h.z + h.d - t };
   return { x0: h.x - h.cubre.i + g / 2, x1: h.x + h.w + h.cubre.d - g / 2, y0: h.y - h.cubre.b + g / 2, y1: h.y + h.h + h.cubre.a - g / 2, z0: h.z + h.d };
 }
@@ -350,6 +356,7 @@ comp('puertas', {
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'num', n: 'Puertas', tipo: 'sel', def: '2', ops: [['2', 'Dos puertas'], ['1i', 'Una, bisagras a la izquierda'], ['1d', 'Una, bisagras a la derecha'], ['arriba', 'Abatible hacia arriba'], ['abajo', 'Abatible hacia abajo']] },
     { k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasada)']] },
+    { k: 'hoja', n: 'Hoja', tipo: 'sel', def: 'tablero', ops: [['tablero', 'Tablero'], ['vitrina', 'Vitrina: marco con cristal'], ['cristal', 'Cristal templado (sin marco)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
     return enHuecos(I, ctx, [I.tablero, I.hol], (h, tb, g) => {
@@ -368,10 +375,11 @@ comp('puertas', {
         else if (o.bis === 'd') { abre = { t: 'g', p: [o.x1, 0, zpiv], a: [0, 1, 0], ang: ABRE }; if (hojas.length > 1) nom = 'Puerta derecha'; }
         else if (o.bis === 'arriba') { abre = { t: 'g', p: [0, m.y1, zpiv], a: [1, 0, 0], ang: -ABRE }; nom = 'Puerta abatible'; }
         else { abre = { t: 'g', p: [0, m.y0, zpiv], a: [1, 0, 0], ang: Math.PI / 2 }; nom = 'Puerta abatible'; }
-        piezas.push(pieza(nom, 'puerta', o.x0, m.y0, m.z0, o.x1 - o.x0, H_, t, tb.mat, { canto: tb.canto, cantoTodos: tb.todos, abre }));
-        const W_ = o.x1 - o.x0;
-        if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - 40 : o.x0 + 40, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
-        else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + 40 : m.y1 - 40, zf, false, Math.min(160, W_ - 80), abre));
+        if (o.bis === 'arriba' || o.bis === 'abajo') abre.herr = [{ nombre: 'Compás de abatible', n: 2, medidas: o.bis === 'arriba' ? 'con freno' : 'con retención' }];
+        piezas.push(...hojaPuerta(V.hoja, nom, o.x0, m.y0, m.z0, o.x1 - o.x0, H_, t, tb, abre));
+        const W_ = o.x1 - o.x0, mt = V.hoja === 'vitrina' ? marcoVitrina(W_, H_) / 2 : 40;
+        if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - mt : o.x0 + mt, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
+        else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + mt : m.y1 - mt, zf, false, Math.min(160, W_ - 80), abre));
       }
       return { piezas, huecos: [h] }; // detrás de las puertas el hueco sigue libre (para baldas)
     });
@@ -382,7 +390,7 @@ comp('cajones', {
   ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
     { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
-  aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)']] },
+  aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)'], ['dentro', 'Dentro, detrás de puertas']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
@@ -390,16 +398,18 @@ comp('cajones', {
       const piezas = [];
       n = Math.max(1, Math.round(n));
       const tcj = I.caja[0] || { mat: tf.mat, grosor: 16, canto: tf.canto, cantoTodos: tf.todos }, tc = tcj.grosor, fg = 8, gl = +V.guia, t = tf.grosor;
-      const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'interior' ? m.z0 : h.z + h.d;
+      const dentro = V.montaje === 'dentro', sup = dentro ? SUPLEMENTO : 0;
+      const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'exterior' ? h.z + h.d : m.z0;
       const alturas = repartir(m.y1 - m.y0 - (n - 1) * g, n, I.reparto);
       let L = zcaja - h.z - 10; if (L >= 250) L = Math.floor(L / 50) * 50;
       if (L < 120) ctx.error('El hueco tiene poco fondo para un cajón (' + fmt(h.d) + ' mm)');
-      const bx0 = h.x + gl, bx1 = h.x + h.w - gl;
+      const bx0 = h.x + sup + gl, bx1 = h.x + h.w - sup - gl;
+      if (dentro) for (const x of [h.x, h.x + h.w - sup]) piezas.push(pieza('Suplemento de guía', 'suplemento', x, h.y, zcaja - L, sup, h.h, L, tcj.mat, { canto: '0' }));
       if (bx1 - bx0 < 2 * tc + 40) ctx.error('El hueco es demasiado estrecho para el cajón');
       let y = m.y0;
       for (let k = 0; k < n; k++) {
         const fy0 = y, fy1 = y + alturas[k]; y = fy1 + g;
-        const abre = { t: 'c', v: [0, 0, Math.round(L * .8)], g: 'c' + Math.round(h.x) + '_' + Math.round(fy0) }; // g: para saber qué piezas son del mismo cajón
+        const abre = { t: 'c', v: [0, 0, Math.round(L * .8)], g: 'c' + Math.round(h.x) + '_' + Math.round(fy0) }; if (dentro) abre.dentro = true; // g: para saber qué piezas son del mismo cajón
         const sy0 = Math.max(h.y, fy0), sy1 = Math.min(h.y + h.h, fy1), by = sy0 + 12;
         let hc = clamp(sy1 - sy0 - 40, 40, 250); if (by + fg + hc > sy1 - 6) hc = sy1 - 6 - by - fg;
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');
@@ -410,7 +420,8 @@ comp('cajones', {
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
-        piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
+        if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
+        abre.herr = [{ nombre: V.guia === '5' ? 'Guía oculta de cajón (par)' : 'Guía lateral de cajón (par)', n: 1, medidas: L + ' mm' }];
       }
       return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones
     });
@@ -421,7 +432,7 @@ comp('base', {
   ent: [{ k: 'mueble', n: 'Mueble', t: 'piezas', multi: true, lista: true }, { k: 'tablero', n: 'Tablero zócalo', t: 'tablero' },
     { k: 'alto', n: 'Alto', t: 'num', def: 100 }, { k: 'retr', n: 'Retranqueo', t: 'num', def: 40 }, { k: 'grueso', n: 'Grueso pata', t: 'num', def: 40 }, { k: 'abre', n: 'Patas abiertas (°)', t: 'num', def: 0 }],
   sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
-  aj: [{ k: 'tipo', n: 'Base', tipo: 'sel', def: 'zocalo', ops: [['zocalo', 'Zócalo'], ['patas', 'Patas cuadradas'], ['redondas', 'Patas redondas'], ['metal', 'Patas de metal finas']] },
+  aj: [{ k: 'tipo', n: 'Base', tipo: 'sel', def: 'zocalo', ops: [['zocalo', 'Zócalo'], ['patas', 'Patas cuadradas'], ['redondas', 'Patas redondas'], ['metal', 'Patas de metal finas'], ['regulables', 'Pies regulables y zócalo (cocina)']] },
     { k: 'matPata', n: 'Material patas', tipo: 'sel', def: 'tablero', ops: () => [['tablero', 'El del tablero']].concat(OPC_MAT_HERRAJE, MAT_TABLERO.filter(k => MATERIALES[k].tipo === 'madera').map(k => [k, MATERIALES[k].n])) }],
   calc(I, V, ctx) {
     const P = I.mueble, b = cajaDe(P, true), tb = I.tablero[0], A = I.alto[0], r = I.retr[0], s = I.grueso[0];
@@ -435,6 +446,13 @@ comp('base', {
       out.push(pieza('Zócalo trasero', 'zocalo', b.x0, 0, b.z0, b.x1 - b.x0, A, t, tb.mat, { canto: '0' }));
       out.push(pieza('Zócalo lateral', 'zocalo', b.x0, 0, b.z0 + t, t, A, zf - b.z0 - 2 * t, tb.mat, { canto: '0' }));
       out.push(pieza('Zócalo lateral', 'zocalo', b.x1 - t, 0, b.z0 + t, t, A, zf - b.z0 - 2 * t, tb.mat, { canto: '0' }));
+    } else if (V.tipo === 'regulables') {
+      // pies de plástico regulables (Ø 40) y un zócalo delante, con clips, retranqueado
+      const zf = b.z1 - r, d = 40, xs = [b.x0 + 30, b.x1 - 30 - d];
+      for (let k = 1, nm = Math.floor((b.x1 - b.x0) / 650); k < nm; k++) xs.splice(k, 0, b.x0 + k * (b.x1 - b.x0) / nm - d / 2);
+      if (zf - t - 30 - d < b.z0 + 40) ctx.error('El retranqueo es demasiado grande');
+      for (const x of xs) for (const z of [b.z0 + 40, zf - t - 30 - d]) out.push(pieza('Pie regulable', 'pata', x, 0, z, d, A, d, 'plastico_negro', { forma: 'cil', eje: 'y' }));
+      out.push(pieza('Zócalo frontal', 'zocalo', b.x0, 0, zf - t, b.x1 - b.x0, A, t, tb.mat, { canto: tb.canto, cantoTodos: tb.todos, herr: [{ nombre: 'Clip de zócalo', n: xs.length, medidas: '' }] }));
     } else {
       const g = V.tipo === 'metal' ? Math.min(s, 22) : s, mat = V.matPata === 'tablero' ? tb.mat : V.matPata;
       const xs = [b.x0 + r, b.x1 - r - g]; if (b.x1 - b.x0 > 1400) xs.splice(1, 0, (b.x0 + b.x1) / 2 - g / 2);
@@ -565,7 +583,7 @@ function ejesPieza(p) {
 // cantos chapados: lista de caras de canto (eje y lado) y cuántos van en los lados largos (L) y en los cortos (A)
 function cantosPieza(p) {
   const t = parseFloat(p.canto) || 0, r = { t, caras: [], L: 0, A: 0 };
-  if (!t || p.forma === 'cil' || ['tirador', 'pata', 'trasera', 'zocalo', 'fondocajon'].includes(p.rol)) return r;
+  if (!t || p.forma === 'cil' || ['tirador', 'pata', 'trasera', 'zocalo', 'fondocajon', 'perfil', 'barra', 'cristal', 'suplemento'].includes(p.rol)) return r;
   const E = ejesPieza(p), en = [E.l, E.a];
   let caras = [];
   if (p.cantoTodos || p.rol === 'puerta' || p.rol === 'frente') caras = en.flatMap(k => [[k, -1], [k, 1]]);
@@ -589,7 +607,7 @@ const TALADRO = {
   espiga: { n: 'Espiga Ø8 × 35', d: 8 }, minifix: { n: 'Minifix Ø15', d: 15 }, perno: { n: 'Perno de minifix', d: 5 }, pasoperno: { n: 'Paso del perno Ø8', d: 8 }, tornillo: { n: 'Tornillo Ø4', d: 4 }, piloto: { n: 'Taladro guía Ø3', d: 3 },
   cazoleta: { n: 'Cazoleta de bisagra Ø35', d: 35 }, placa: { n: 'Placa de bisagra', d: 5 }, soporte: { n: 'Soporte de balda Ø5', d: 5 },
 };
-const unibles = p => p.forma !== 'cil' && !p.movil && !(p.inc && p.inc.length) && !['tirador', 'pata', 'trasera', 'puerta', 'frente', 'fondocajon'].includes(p.rol);
+const unibles = p => p.forma !== 'cil' && !p.movil && !(p.inc && p.inc.length) && !['tirador', 'pata', 'trasera', 'puerta', 'frente', 'fondocajon', 'marco', 'cristal', 'corredera', 'perfil', 'barra', 'suplemento'].includes(p.rol);
 function uniones(piezas, V, sep, borde, ctx) {
   const P = piezas.map(p => Object.assign({}, p, { taladros: (p.taladros || []).slice() })), E = 0.05;
   const bb = cajaDe(P), centro = bb ? [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, (bb.z0 + bb.z1) / 2] : [0, 0, 0];
@@ -767,6 +785,72 @@ comp('silla', {
       for (const [y, h] of [[H - 90, 80], [yr, 60]]) P.push(atras(pieza('Listón de respaldo', 'faldon', s, y, r, W - 2 * s, h, g, mz.mat, { canto: '0' })));
     });
     return { piezas: P, mueble: [{ _t: 'mueble', piezas: (I._previas || []).concat(P), huecos: [] }] };
+  },
+});
+
+/* ===== 02d_armario.js ===== */
+/* ===================== ARMARIOS Y COCINA: vitrinas, barra de colgar, puertas correderas ===================== */
+// ancho del marco de una vitrina (montantes y travesaños)
+const marcoVitrina = (w, h) => Math.round(Math.min(60, w / 4, h / 4));
+// las piezas de una hoja de puerta: tablero, vitrina (marco de cuatro piezas con cristal de 4 mm) o cristal templado de 6 mm
+function hojaPuerta(tipo, nom, x, y, z, w, h, t, tb, abre) {
+  const can = { canto: tb.canto, cantoTodos: tb.todos, abre };
+  if (tipo === 'cristal') return [pieza(nom + ' de cristal', 'puerta', x, y, z + t - 6, w, h, 6, 'cristal', { canto: '0', abre })];
+  if (tipo !== 'vitrina') return [pieza(nom, 'puerta', x, y, z, w, h, t, tb.mat, can)];
+  // el lado de las bisagras es la pieza que hace de «puerta» (lleva las cazoletas); las otras tres son «marco»
+  const m = marcoVitrina(w, h), lado = !abre.a ? '' : abre.a[1] ? (Math.abs(abre.p[0] - x) < 1 ? 'i' : 'd') : (Math.abs(abre.p[1] - y) < 1 ? 'b' : 'a');
+  const P = [
+    pieza('Montante de ' + nom.toLowerCase(), lado === 'i' ? 'puerta' : 'marco', x, y, z, m, h, t, tb.mat, can),
+    pieza('Montante de ' + nom.toLowerCase(), lado === 'd' ? 'puerta' : 'marco', x + w - m, y, z, m, h, t, tb.mat, can),
+    pieza('Travesaño de ' + nom.toLowerCase(), lado === 'b' ? 'puerta' : 'marco', x + m, y, z, w - 2 * m, m, t, tb.mat, can),
+    pieza('Travesaño de ' + nom.toLowerCase(), lado === 'a' ? 'puerta' : 'marco', x + m, y + h - m, z, w - 2 * m, m, t, tb.mat, can),
+    pieza('Cristal de ' + nom.toLowerCase(), 'cristal', x + m, y + m, z + (t - 4) / 2, w - 2 * m, h - 2 * m, 4, 'cristal', { canto: '0', abre }),
+  ];
+  return P;
+}
+
+comp('barra', {
+  n: 'Barra de colgar', cat: 'mueble', ico: '⊸', desc: 'Barra para perchas a lo ancho del hueco, a la distancia del techo indicada, con sus dos soportes. El hueco queda ocupado (la ropa).',
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'dist', n: 'Bajo el techo', t: 'num', def: 60 }, { k: 'diam', n: 'Diámetro', t: 'num', def: 25 }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  aj: [{ k: 'mat', n: 'Material', tipo: 'sel', def: 'aluminio', ops: OPC_MAT_HERRAJE }],
+  calc(I, V, ctx) {
+    return enHuecos(I, ctx, [I.dist, I.diam], (h, dd, D) => {
+      D = clamp(D, 12, 40);
+      if (h.d < 500) ctx.aviso('Para colgar perchas hacen falta unos 550 mm de fondo (este hueco tiene ' + fmt(h.d) + ')');
+      if (h.h < dd + D + 800) ctx.aviso('El hueco es bajo para colgar ropa (' + fmt(h.h) + ' mm)');
+      const y = h.y + h.h - dd - D, zc = h.z + h.d / 2;
+      return { piezas: [pieza('Barra de colgar', 'barra', h.x, y, zc - D / 2, h.w, D, D, V.mat, { forma: 'cil', eje: 'x', herr: [{ nombre: 'Soporte de barra', n: 2, medidas: 'Ø' + fmt(D) }] })], huecos: [] };
+    });
+  },
+});
+
+comp('correderas', {
+  n: 'Puertas correderas', cat: 'mueble', ico: '⇄', desc: 'Puertas que se deslizan en dos carriles, dentro del hueco: perfil arriba y abajo, hojas que se solapan. El hueco de detrás (menos fondo) queda libre para divisiones, baldas, barras o cajones.',
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'tablero', n: 'Tablero', t: 'tablero' },
+    { k: 'n', n: 'Hojas', t: 'num', def: 2 }, { k: 'solape', n: 'Solape', t: 'num', def: 40 }],
+  sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }, { k: 'huecos', n: 'Hueco detrás', t: 'hueco' }],
+  aj: [{ k: 'hoja', n: 'Hoja', tipo: 'sel', def: 'tablero', ops: [['tablero', 'Tablero'], ['vitrina', 'Vitrina: marco con cristal'], ['cristal', 'Cristal templado (sin marco)']] },
+    { k: 'mat', n: 'Perfiles', tipo: 'sel', def: 'aluminio', ops: OPC_MAT_HERRAJE }],
+  calc(I, V, ctx) {
+    return enHuecos(I, ctx, [I.tablero, I.n, I.solape], (h, tb, n, sol) => {
+      const t = tb.grosor, PF = 2 * t + 30, hs = 45, hi = 12, zf = h.z + h.d, piezas = [];
+      n = clamp(Math.round(n), 2, 6); sol = clamp(sol, 0, 200);
+      if (h.d < PF + 150) ctx.error('El hueco tiene poco fondo para puertas correderas');
+      const wh = (h.w + (n - 1) * sol) / n, y0 = h.y + hi + 2, y1 = h.y + h.h - hs - 2;
+      if (wh < 250) ctx.error('Las hojas quedan muy estrechas: pon menos hojas');
+      piezas.push(pieza('Perfil superior de corredera', 'perfil', h.x, h.y + h.h - hs, zf - PF, h.w, hs, PF, V.mat));
+      piezas.push(pieza('Perfil inferior de corredera', 'perfil', h.x, h.y, zf - PF, h.w, hi, PF, V.mat));
+      for (let k = 0; k < n; k++) {
+        const x = h.x + k * (wh - sol), atras = k % 2 === 0, z = atras ? zf - 10 - 2 * t - 8 : zf - 10 - t;
+        // las de atrás se deslizan hacia el centro, por detrás de las de delante
+        const dir = x + wh / 2 < h.x + h.w / 2 ? 1 : -1, v = atras ? [dir * (wh - sol), 0, 0] : [0, 0, 0];
+        const abre = { t: 'd', v, g: 'r' + Math.round(x) + '_' + Math.round(y0), herr: [{ nombre: 'Juego de ruedas de corredera', n: 1, medidas: 'por hoja' }] };
+        const nom = 'Corredera ' + (k + 1);
+        piezas.push(...hojaPuerta(V.hoja, nom, x, y0, z, wh, y1 - y0, t, tb, abre).map(p => p.rol === 'puerta' || p.rol === 'marco' ? Object.assign(p, { rol: 'corredera' }) : p));
+      }
+      return { piezas, huecos: [hueco(h.x, h.y, h.z, h.w, h.h, h.d - PF, h.cubre)] }; // detrás: todo el alto (las divisiones van de suelo a techo), menos fondo
+    });
   },
 });
 
@@ -1683,7 +1767,7 @@ function aplicarApertura() {
   for (const o of objPieza.values()) {
     const a = o.p.abre; if (!a) continue;
     if (a.t === 'g') o.cont.quaternion.setFromAxisAngle(new T.Vector3().fromArray(a.a), a.ang * apertura);
-    else if (a.t === 'c') o.cont.position.set(a.v[0] * apertura, a.v[1] * apertura, a.v[2] * apertura);
+    else if (a.t === 'c' || a.t === 'd') o.cont.position.set(a.v[0] * apertura, a.v[1] * apertura, a.v[2] * apertura);
   }
   render3D();
 }
@@ -1796,7 +1880,7 @@ async function renderFoto(W, H, N, fondo, abre) {
       const mat = materialPara(p.mat, 'realista', false), g = geometriaPieza(p); if (mat.userData.cm) escalaUV(g, mat.userData.cm);
       const cont = new T.Group(), m = new T.Mesh(g, mat), cx = p.x + p.w / 2, cy = p.y + p.h / 2, cz = p.z + p.d / 2;
       if (p.abre && p.abre.t === 'g') { cont.position.fromArray(p.abre.p); m.position.set(cx - p.abre.p[0], cy - p.abre.p[1], cz - p.abre.p[2]); cont.quaternion.setFromAxisAngle(new T.Vector3().fromArray(p.abre.a), p.abre.ang * apertura); }
-      else { m.position.set(cx, cy, cz); if (p.abre && p.abre.t === 'c') cont.position.set(...p.abre.v.map(x => x * apertura)); }
+      else { m.position.set(cx, cy, cz); if (p.abre && (p.abre.t === 'c' || p.abre.t === 'd')) cont.position.set(...p.abre.v.map(x => x * apertura)); }
       if (p.inc && p.inc.length) { m.matrixAutoUpdate = false; m.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
       cont.add(m); cont.updateMatrixWorld(true);
       const gn = g.index ? g.toNonIndexed() : g.clone(); gn.applyMatrix4(m.matrixWorld); g.dispose();
@@ -2218,12 +2302,19 @@ function pintarPlano() {
 }
 
 /* ---------- despiece ---------- */
+// herrajes que lleva una pieza o su apertura (p.herr, abre.herr: compases, guías, clips…); los de la apertura, una vez por apertura
+function sumaHerr(M, p, vistos) {
+  const L = (p.herr || []).slice();
+  if (p.abre && p.abre.herr) { const k = JSON.stringify(p.abre); if (!vistos.has(k)) { vistos.add(k); L.push(...p.abre.herr); } }
+  for (const h of L) { const k = h.nombre + '|' + (h.medidas || ''); const e = M.get(k) || { nombre: h.nombre, mat: h.mat || '', medidas: h.medidas || '', n: 0 }; e.n += h.n; M.set(k, e); }
+}
 function despiece(piezas) {
   piezas = piezas || MODELO;
-  const tableros = new Map(), herrajes = new Map(), ml = new Map();
+  const tableros = new Map(), herrajes = new Map(), ml = new Map(), vistos = new Set();
   for (const p of piezas) {
     const m = infoMat(p.mat), M = medidasPieza(p);
-    if (p.rol === 'tirador' || (p.rol === 'pata' && m.tipo === 'metal')) {
+    sumaHerr(herrajes, p, vistos);
+    if (esHerraje(p)) {
       const k = p.nombre + '|' + p.mat + '|' + M.txt; const h = herrajes.get(k) || { nombre: p.nombre, mat: m.n, medidas: M.txt, n: 0 }; h.n++; herrajes.set(k, h); continue;
     }
     const C = medidasCorte(p), nt = (p.taladros || []).length;
@@ -2483,6 +2574,7 @@ function comprobar(piezas) {
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
     const a = P[i], b = P[j];
     if (a.rol === 'tirador' && b.rol === 'tirador') continue;
+    if (a.abre && b.abre && a.abre.t === 'd' && b.abre.t === 'd' && JSON.stringify(a.abre) === JSON.stringify(b.abre)) continue;
     const ranura = (a.ranura || b.ranura) && (a.rol === 'trasera' || b.rol === 'trasera');
     if (!solapan(a, b, ranura ? (a.ranura || b.ranura) + .5 : .5)) continue;
     const k = [a.nombre, b.nombre].sort().join('|'); if (vistos.has(k + a.id)) continue; vistos.add(k + a.id);
@@ -2493,7 +2585,7 @@ function comprobar(piezas) {
   for (const p of P) if (p.abre && p.abre.t === 'c') { const k = JSON.stringify(p.abre); if (!cajones.has(k)) cajones.set(k, []); cajones.get(k).push(p); }
   for (const g of cajones.values()) {
     const b = cajaDe(g), fr = g.find(p => p.rol === 'frente') || g[0];
-    const delante = P.filter(q => !g.includes(q) && q.z >= b.z1 - .5 && q.x < b.x1 - .5 && q.x + q.w > b.x0 + .5 && q.y < b.y1 - .5 && q.y + q.h > b.y0 + .5 && !(q.abre && q.abre.t === 'c'));
+    const delante = P.filter(q => !g.includes(q) && !(g[0].abre.dentro && ['puerta', 'marco', 'cristal', 'corredera', 'tirador'].includes(q.rol)) && q.z >= b.z1 - .5 && q.x < b.x1 - .5 && q.x + q.w > b.x0 + .5 && q.y < b.y1 - .5 && q.y + q.h > b.y0 + .5 && !(q.abre && q.abre.t === 'c'));
     if (delante.length) add(delante.some(q => q.rol === 'puerta') ? 'aviso' : 'error', `«${fr.nombre}» choca al abrirse con «${delante[0].nombre}»`, [fr, delante[0]], delante.some(q => q.rol === 'puerta') ? 'Hay que abrir la puerta antes de sacar el cajón: comprueba que el cajón queda detrás de la puerta con holgura.' : 'Quita lo que hay delante del cajón o cambia de hueco.');
   }
   // 3. baldas que se comban con la carga
@@ -2516,7 +2608,7 @@ function comprobar(piezas) {
   // 6. piezas que no caben en el tablero, o muy estrechas para mecanizarlas
   const O = OPC_CORTE, Lmax = O.L - 2 * O.margen, Amax = O.A - 2 * O.margen;
   for (const p of P) {
-    if (['tirador', 'pata'].includes(p.rol) || infoMat(p.mat).tipo === 'cristal') continue;
+    if (esHerraje(p) || p.rol === 'pata' || infoMat(p.mat).tipo === 'cristal') continue;
     const C = medidasCorte(p);
     if (C.largo > Lmax || C.ancho > Amax) add('error', `«${p.nombre}» (${fmt(C.largo)} × ${fmt(C.ancho)}) no cabe en el tablero de ${O.L} × ${O.A}`, [p], 'Elige un tablero mayor en la pestaña Corte o parte la pieza (por ejemplo, dos módulos).');
     else if (C.ancho < 30 && p.rol !== 'fondocajon') add('aviso', `«${p.nombre}» tiene solo ${fmt(C.ancho)} mm de ancho`, [p], 'Las piezas tan estrechas son difíciles de sujetar en la CNC y de chapar.');
@@ -2568,17 +2660,19 @@ function pasosMontaje(piezas) {
     return { id, nodo: n, tit: (n && n.nom) || def.n, prio: n ? PRIORIDAD_PASO[n.tipo] || 3 : 9, orden: pos.get(id) ?? 999, piezas: ps };
   }).sort((a, b) => a.prio - b.prio || a.orden - b.orden);
   // contenido de cada paso: piezas agrupadas y herrajes (tiradores, patas de metal y los taladros de las piezas nuevas)
-  const montado = [];
+  const montado = [], vistosH = new Set();
   pasos.forEach((s, i) => {
-    const pz = new Map(), hz = new Map(), suma = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
+    const pz = new Map(), hz = new Map(), hz2 = new Map(), suma = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
     for (const p of s.piezas) {
       const m = infoMat(p.mat);
-      if (p.rol === 'tirador' || (p.rol === 'pata' && (m.tipo === 'metal' || p.mat === 'plastico_negro'))) { suma(hz, p.nombre); continue; }
+      sumaHerr(hz2, p, vistosH);
+      if (esHerraje(p)) { suma(hz, p.nombre); continue; }
       suma(pz, p.nombre.replace(/ \d+$/, '') + (numDe.has(p) ? ' (nº ' + numDe.get(p) + ')' : ''));
     }
     // herrajes de las uniones: lo que hay montado tras este paso menos lo que había antes (cada espiga se cuenta al juntar sus dos piezas)
     const antes = new Map(herrajesDeTaladros(montado).map(h => [h.nombre, h.n])); montado.push(...s.piezas);
     for (const h of herrajesDeTaladros(montado)) { const n = h.n - (antes.get(h.nombre) || 0); if (n > 0) suma(hz, h.nombre, n); }
+    for (const h of hz2.values()) suma(hz, h.nombre + (h.medidas ? ' (' + h.medidas + ')' : ''), h.n);
     s.num = i + 1; s.lPiezas = [...pz.entries()].map(([k, n]) => n + ' × ' + k); s.lHerrajes = [...hz.entries()].map(([k, n]) => n + ' × ' + k);
     s.texto = consejoPaso(s);
   });
@@ -3065,9 +3159,10 @@ function proyectoBoceto() {
         const g = 'g' + (++ng), a = p.abre;
         let mov = { tipo: 'ninguno', valor: 0 };
         if (a.t === 'c') mov = { tipo: 'cajon', valor: cm(Math.hypot(...a.v)) };
+        else if (a.t === 'd') mov = { tipo: 'ninguno', valor: 0 };
         else if (a.a[1]) mov = { tipo: a.ang < 0 ? 'izq' : 'der', valor: Math.round(Math.abs(a.ang) * 180 / Math.PI) };
         else mov = { tipo: a.ang < 0 ? 'arriba' : 'abajo', valor: Math.round(Math.abs(a.ang) * 180 / Math.PI) };
-        grupos[g] = { nombre: a.t === 'c' ? 'Cajón ' + (++nCa) : 'Puerta ' + (++nPu), mov, plegado: true }; porAbre.set(k, g);
+        grupos[g] = { nombre: a.t === 'c' ? 'Cajón ' + (++nCa) : a.t === 'd' ? 'Corredera ' + (++nPu) : 'Puerta ' + (++nPu), mov, plegado: true }; porAbre.set(k, g);
       }
       grupo = porAbre.get(k);
     }
@@ -3094,7 +3189,7 @@ function paqueteMueblecad() {
   const piezas = [], fuera = [];
   for (const p of MODELO) {
     const m = infoMat(p.mat);
-    if (p.forma === 'cil' || m.tipo === 'metal' || p.rol === 'tirador') { fuera.push(p.nombre); continue; }
+    if (p.forma === 'cil' || m.tipo === 'metal' || esHerraje(p)) { fuera.push(p.nombre); continue; }
     const pp = piezaPlana(p, true), M = medidasPieza(p), E = ejesPieza(p), t = pp.cantos.t, lado = (k, s) => pp.cantos.caras.some(([kk, ss]) => kk === k && ss === s) ? t : 0;
     const tal = pp.taladros.map(h => h.cara === 'canto' ? { tipo: 'canto', a: mm(h.u), b: mm(h.v), dir: { x: h.du, y: h.dv }, d: h.d, prof: h.prof, nom: TALADRO[h.tipo] ? TALADRO[h.tipo].n : h.tipo }
       : { a: mm(h.u), b: mm(h.v), d: h.d, prof: h.pasante ? M.grueso : h.prof, cara: h.cara, nom: TALADRO[h.tipo] ? TALADRO[h.tipo].n : h.tipo });
@@ -3190,7 +3285,7 @@ const EJEMPLOS = [
       const bs = N('base', 1040, 20, { tipo: 'patas', alto: 200, retr: 15, grueso: 32, matPata: 'roble' }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
       const sa = N('salida', 1300, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'cocina', nombre: 'Muebles bajos de cocina', desc: 'Un módulo de 600 con puerta y balda, copiado con «Serie» y «Mover», sobre zócalo y con encimera de roble.',
+  { clave: 'cocina', nombre: 'Muebles bajos de cocina', desc: 'Un módulo de 600 con puerta y balda, copiado con «Serie» y «Mover», sobre pies regulables con zócalo y con encimera de roble. Encima, altos con vitrina abatible hacia arriba.',
     g: () => grafoEjemplo('Muebles bajos de cocina', (N, C, D) => {
       const an = D('Ancho módulo', 600, 300, 1000, 0, 0), nm = D('Módulos', 3, 1, 6, 0, 70);
       const tb = N('tablero', 0, 160, { mat: 'melamina_blanca', canto: '1' }, 'Cuerpo blanco'), tp = N('tablero', 0, 280, { mat: 'lacado_azul', canto: '0' }, 'Puertas lacadas');
@@ -3199,10 +3294,15 @@ const EJEMPLOS = [
       const ba = N('baldas', 780, 0, { n: 1 }); C(pu, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero');
       const se = N('serie', 780, 300, { inicio: 0 }); C(an, 'v', se, 'paso'); C(nm, 'v', se, 'n');
       const mv = N('mover', 1040, 0); C(ba, 'mueble', mv, 'piezas'); C(se, 'v', mv, 'x');
-      const bs = N('base', 1280, 0, { tipo: 'zocalo', alto: 100, retr: 50 }); C(mv, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const bs = N('base', 1280, 0, { tipo: 'regulables', alto: 100, retr: 50 }); C(mv, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
       const te = N('tablero', 1280, 330, { mat: 'roble', canto: '0', grosor: 30 }, 'Encimera roble 30');
       const en = N('encimera', 1540, 0, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
-      const sa = N('salida', 1800, 20); C(en, 'piezas', sa, 'piezas');
+      // altos: vitrinas abatibles hacia arriba, a 600 mm de la encimera
+      const ca = N('caja', 260, 480, { montaje: 'tapas', tras: 'clavada', alto: 700, fondo: 330 }, 'Alto'); C(an, 'v', ca, 'ancho'); C(tb, 't', ca, 'tablero');
+      const pa = N('puertas', 520, 480, { num: 'arriba', hoja: 'vitrina', tir: 'barra', tirMat: 'aluminio' }, 'Vitrina abatible'); C(ca, 'mueble', pa, 'hueco'); C(tp, 't', pa, 'tablero');
+      const ba2 = N('baldas', 780, 480, { n: 1 }); C(pa, 'mueble', ba2, 'hueco'); C(tb, 't', ba2, 'tablero');
+      const ma = N('mover', 1040, 480, { y: 1450 }); C(ba2, 'mueble', ma, 'piezas'); C(se, 'v', ma, 'x');
+      const sa = N('salida', 1800, 20); C(en, 'piezas', sa, 'piezas'); C(ma, 'piezas', sa, 'piezas');
     }) },
   { clave: 'modulos', nombre: 'Cocina hecha con módulos', desc: 'Tres módulos de la biblioteca (pestaña Módulos): dos bajos con puerta y una cajonera, cada uno con su ancho, colocados con «Mover».',
     g: () => grafoEjemplo('Cocina con módulos', (N, C, D) => {
@@ -3246,6 +3346,20 @@ const EJEMPLOS = [
       const pa = N('panel', 1040, 300, {}, 'Huecos que quedan'); C(ba, 'huecos', pa, 'datos');
       const bs = N('base', 1040, 20, { tipo: 'zocalo', alto: 60, retr: 20 }); C(ba, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
       const sa = N('salida', 1300, 40); C(bs, 'piezas', sa, 'piezas');
+    }) },
+  { clave: 'armario', nombre: 'Armario de puertas correderas', desc: 'Dos correderas de roble. Detrás: a la izquierda barra de colgar con maletero; a la derecha baldas y dos cajones interiores (detrás de las puertas, con suplementos para las guías).',
+    g: () => grafoEjemplo('Armario ropero', (N, C, D) => {
+      const an = D('Ancho', 1200, 900, 2700, 0, 0), al = D('Alto', 2200, 1600, 2600, 0, 70), fo = D('Fondo', 620, 450, 700, 0, 140);
+      const tb = N('tablero', 0, 240, { mat: 'melamina_blanca', canto: '1' }, 'Cuerpo blanco'), tp = N('tablero', 0, 360, { mat: 'roble', canto: '1' }, 'Puertas roble');
+      const caja = N('caja', 260, 20, { montaje: 'laterales', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+      const co = N('correderas', 520, 20, { n: 2, solape: 40 }); C(caja, 'mueble', co, 'hueco'); C(tp, 't', co, 'tablero');
+      const dv = N('divisiones', 780, 20, { n: 1, reparto: '1.4, 1' }); C(co, 'mueble', dv, 'hueco'); C(tb, 't', dv, 'tablero');
+      const bm = N('baldas', 1040, 20, { en: '0', n: 1, reparto: '4, 1' }, 'Maletero'); C(dv, 'mueble', bm, 'hueco'); C(tb, 't', bm, 'tablero');
+      const bd = N('baldas', 1300, 20, { en: '2', n: 3, reparto: '1.5, 1, 1, 1' }, 'Baldas derecha'); C(bm, 'mueble', bd, 'hueco'); C(tb, 't', bd, 'tablero');
+      const br = N('barra', 1560, 20, { en: '0' }); C(bd, 'mueble', br, 'hueco');
+      const cj = N('cajones', 1820, 20, { en: '1', n: 2, montaje: 'dentro', guia: '5' }, 'Cajones interiores'); C(br, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente');
+      const bs = N('base', 2080, 20, { tipo: 'zocalo', alto: 80, retr: 0 }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 2340, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
 ];
 

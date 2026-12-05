@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.9 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.10 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -175,9 +175,11 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>▣ Caja</td><td>Ancho, Alto, Fondo, Tablero, Tablero trasera → Mueble, Piezas, Hueco</td><td>Laterales, techo, suelo y trasera. Montaje: laterales enteros o techo y suelo enteros. Trasera: clavada detrás, en ranura (a 10 mm del fondo) o sin trasera. Si no se conecta el tablero de la trasera, es del mismo material y de 4 mm.</td></tr>
 <tr><td>☰ Baldas</td><td>Mueble o hueco, En huecos, Cantidad, Tablero, Reparto, Retranqueo → Mueble, Piezas, Huecos</td><td>Baldas horizontales, fijas o móviles (1 mm de holgura por lado). Reparto: proporciones de los huecos de abajo arriba (<code>1, 1, 2</code>: el de arriba el doble). Retranqueo: cuánto se quedan atrás del frente.</td></tr>
 <tr><td>┃ Divisiones</td><td>Mueble o hueco, En huecos, Cantidad, Tablero, Reparto, Retranqueo → Mueble, Piezas, Huecos</td><td>Separadores verticales, con reparto de izquierda a derecha.</td></tr>
-<tr><td>◫ Puertas</td><td>Mueble o hueco, En huecos, Tablero, Holgura → Mueble, Piezas</td><td>Una (bisagras a la izquierda o a la derecha), dos, o abatible hacia arriba o hacia abajo. Montaje exterior (tapa los cantos) o interior (enrasada). Holgura: separación entre puertas; en los bordes queda la mitad. Tirador: barra, pomo o ninguno, en metal negro, aluminio o latón.</td></tr>
-<tr><td>☷ Cajones</td><td>Mueble o hueco, En huecos, Cantidad, Tablero frente, Tablero cajón, Reparto, Holgura → Mueble, Piezas</td><td>Frentes apilados y, detrás, la caja de cada cajón: dos laterales, delantera, trasera y fondo de 8 mm. Guías laterales (12,5 mm por lado) u ocultas (5 mm). El largo del cajón se redondea a 50 mm (largos de guía).</td></tr>
-<tr><td>⊥ Base</td><td>Mueble, Tablero zócalo, Alto, Retranqueo, Grueso pata → Piezas</td><td>Sube el mueble y le pone zócalo (frente, trasera y costados) o cuatro patas (seis si mide más de 1400 mm): cuadradas, redondas o de metal finas. Las patas se pueden abrir hacia fuera (Patas abiertas, en grados).</td></tr>
+<tr><td>◫ Puertas</td><td>Mueble o hueco, En huecos, Tablero, Holgura → Mueble, Piezas</td><td>Una (bisagras a la izquierda o a la derecha), dos, o abatible hacia arriba o hacia abajo. Montaje exterior (tapa los cantos) o interior (enrasada). Hoja: tablero, <b>vitrina</b> (marco de cuatro piezas con cristal de 4 mm; la pieza del lado de las bisagras lleva las cazoletas) o cristal templado de 6 mm. Las abatibles cuentan dos compases en los herrajes (altos de cocina: abatible hacia arriba). Holgura: separación entre puertas; en los bordes queda la mitad. Tirador: barra, pomo o ninguno, en metal negro, aluminio o latón.</td></tr>
+<tr><td>☷ Cajones</td><td>Mueble o hueco, En huecos, Cantidad, Tablero frente, Tablero cajón, Reparto, Holgura → Mueble, Piezas</td><td>Frentes apilados y, detrás, la caja de cada cajón: dos laterales, delantera, trasera y fondo de 8 mm. Guías laterales (12,5 mm por lado) u ocultas (5 mm). El largo del cajón se redondea a 50 mm (largos de guía). Montaje «<b>Dentro, detrás de puertas</b>»: cajones interiores de armario, con el frente 25 mm metido, un suplemento de 25 mm a cada lado para librar las bisagras y sin tirador. Las guías salen en la lista de herrajes.</td></tr>
+<tr><td>⊥ Base</td><td>Mueble, Tablero zócalo, Alto, Retranqueo, Grueso pata → Piezas</td><td>Sube el mueble y le pone zócalo (frente, trasera y costados) o cuatro patas (seis si mide más de 1400 mm): cuadradas, redondas o de metal finas. Las patas se pueden abrir hacia fuera (Patas abiertas, en grados). <b>Pies regulables y zócalo</b> (cocina): pies de plástico Ø40 cada 650 mm aprox. y un zócalo delante con clips, retranqueado.</td></tr>
+<tr><td>⊸ Barra de colgar</td><td>Mueble o hueco, En huecos, Bajo el techo, Diámetro → Mueble, Piezas</td><td>Barra para perchas a lo ancho del hueco (Ø25 por defecto, a 60 mm del techo del hueco), con dos soportes. Avisa si el hueco tiene menos de 500 mm de fondo o es bajo. El hueco queda ocupado.</td></tr>
+<tr><td>⇄ Puertas correderas</td><td>Mueble o hueco, En huecos, Tablero, Hojas, Solape → Mueble, Piezas, Hueco detrás</td><td>Hojas que se deslizan en dos carriles dentro del hueco, con perfil arriba y abajo, solapadas. Hoja de tablero, vitrina o cristal. Da el hueco de detrás (todo el alto y menos fondo) para seguir con divisiones, baldas, barra o cajones interiores: ponla justo después de la Caja. Con 🚪 Abrir se ven deslizarse las hojas de atrás.</td></tr>
 <tr><td>⦿ Uniones</td><td>Mueble, Separación máx., Distancia al borde → Piezas</td><td>Pone taladros donde el canto de una pieza toca la cara de otra: espigas Ø8, minifix (en los extremos, con espigas entre medias) o tornillos Ø4 pasantes. También cazoletas Ø35 en las puertas con sus placas en el costado, y soportes Ø5 para las baldas móviles. Va al final de la cadena, antes del nodo Mueble.</td></tr>
 <tr><td>⊓ Mesa</td><td>Largo, Ancho, Alto, Tablero tapa, Madera patas, Sección pata, Alto faldón, Vuelo tapa, Patas abiertas (°) → Mueble, Piezas</td><td>Mesa de bastidor: tapa, cuatro patas de madera maciza y cuatro faldones entre las patas (10 mm metidos respecto a la cara de la pata). Las patas se pueden abrir hacia fuera hasta 15°; se alargan para seguir llegando al suelo.</td></tr>
 <tr><td>⑁ Silla</td><td>Ancho, Fondo, Alto asiento, Alto total, Tablero asiento, Madera, Sección pata, Respaldo (°) → Mueble, Piezas</td><td>Silla de bastidor: patas delanteras, patas traseras hasta el respaldo e inclinadas hacia atrás (con el faldón trasero y los dos listones del respaldo), faldones, travesaños laterales y asiento.</td></tr>
@@ -206,7 +208,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>Mira el <b>Plano</b> y el <b>Despiece</b>, y exporta lo que necesites.</li>
 </ol>
 <div class="caja">Los ejemplos (🪑 Ejemplos) están hechos así y se pueden cambiar: es la mejor forma de aprender. El ejemplo sustituye al diseño actual; con Deshacer (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) vuelves al tuyo.</div>
-<figure><img src="img/ejemplos.jpg" alt="Ejemplos" style="max-width:700px"><figcaption>Los ejemplos: estantería, cómoda, aparador, mesita, muebles de cocina, cocina con módulos, mesa de comedor, mesa con cuatro sillas y librería.</figcaption></figure>
+<figure><img src="img/ejemplos.jpg" alt="Ejemplos" style="max-width:700px"><figcaption>Los ejemplos: estantería, cómoda, aparador, mesita, muebles de cocina, cocina con módulos, mesa de comedor, mesa con cuatro sillas, librería y armario de correderas.</figcaption></figure>
 
 <h2 id="v3d">10. La vista 3D</h2>
 <figure><img src="img/modos3d.jpg" alt="Modos de la vista 3D"><figcaption>Sólido, transparente, aristas y realista (con las puertas abiertas).</figcaption></figure>
@@ -336,6 +338,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.9 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.10 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

@@ -79,7 +79,7 @@ const EJEMPLOS = [
       const bs = N('base', 1040, 20, { tipo: 'patas', alto: 200, retr: 15, grueso: 32, matPata: 'roble' }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
       const sa = N('salida', 1300, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'cocina', nombre: 'Muebles bajos de cocina', desc: 'Un módulo de 600 con puerta y balda, copiado con «Serie» y «Mover», sobre zócalo y con encimera de roble.',
+  { clave: 'cocina', nombre: 'Muebles bajos de cocina', desc: 'Un módulo de 600 con puerta y balda, copiado con «Serie» y «Mover», sobre pies regulables con zócalo y con encimera de roble. Encima, altos con vitrina abatible hacia arriba.',
     g: () => grafoEjemplo('Muebles bajos de cocina', (N, C, D) => {
       const an = D('Ancho módulo', 600, 300, 1000, 0, 0), nm = D('Módulos', 3, 1, 6, 0, 70);
       const tb = N('tablero', 0, 160, { mat: 'melamina_blanca', canto: '1' }, 'Cuerpo blanco'), tp = N('tablero', 0, 280, { mat: 'lacado_azul', canto: '0' }, 'Puertas lacadas');
@@ -88,10 +88,15 @@ const EJEMPLOS = [
       const ba = N('baldas', 780, 0, { n: 1 }); C(pu, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero');
       const se = N('serie', 780, 300, { inicio: 0 }); C(an, 'v', se, 'paso'); C(nm, 'v', se, 'n');
       const mv = N('mover', 1040, 0); C(ba, 'mueble', mv, 'piezas'); C(se, 'v', mv, 'x');
-      const bs = N('base', 1280, 0, { tipo: 'zocalo', alto: 100, retr: 50 }); C(mv, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const bs = N('base', 1280, 0, { tipo: 'regulables', alto: 100, retr: 50 }); C(mv, 'piezas', bs, 'mueble'); C(tb, 't', bs, 'tablero');
       const te = N('tablero', 1280, 330, { mat: 'roble', canto: '0', grosor: 30 }, 'Encimera roble 30');
       const en = N('encimera', 1540, 0, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
-      const sa = N('salida', 1800, 20); C(en, 'piezas', sa, 'piezas');
+      // altos: vitrinas abatibles hacia arriba, a 600 mm de la encimera
+      const ca = N('caja', 260, 480, { montaje: 'tapas', tras: 'clavada', alto: 700, fondo: 330 }, 'Alto'); C(an, 'v', ca, 'ancho'); C(tb, 't', ca, 'tablero');
+      const pa = N('puertas', 520, 480, { num: 'arriba', hoja: 'vitrina', tir: 'barra', tirMat: 'aluminio' }, 'Vitrina abatible'); C(ca, 'mueble', pa, 'hueco'); C(tp, 't', pa, 'tablero');
+      const ba2 = N('baldas', 780, 480, { n: 1 }); C(pa, 'mueble', ba2, 'hueco'); C(tb, 't', ba2, 'tablero');
+      const ma = N('mover', 1040, 480, { y: 1450 }); C(ba2, 'mueble', ma, 'piezas'); C(se, 'v', ma, 'x');
+      const sa = N('salida', 1800, 20); C(en, 'piezas', sa, 'piezas'); C(ma, 'piezas', sa, 'piezas');
     }) },
   { clave: 'modulos', nombre: 'Cocina hecha con módulos', desc: 'Tres módulos de la biblioteca (pestaña Módulos): dos bajos con puerta y una cajonera, cada uno con su ancho, colocados con «Mover».',
     g: () => grafoEjemplo('Cocina con módulos', (N, C, D) => {
@@ -135,6 +140,20 @@ const EJEMPLOS = [
       const pa = N('panel', 1040, 300, {}, 'Huecos que quedan'); C(ba, 'huecos', pa, 'datos');
       const bs = N('base', 1040, 20, { tipo: 'zocalo', alto: 60, retr: 20 }); C(ba, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
       const sa = N('salida', 1300, 40); C(bs, 'piezas', sa, 'piezas');
+    }) },
+  { clave: 'armario', nombre: 'Armario de puertas correderas', desc: 'Dos correderas de roble. Detrás: a la izquierda barra de colgar con maletero; a la derecha baldas y dos cajones interiores (detrás de las puertas, con suplementos para las guías).',
+    g: () => grafoEjemplo('Armario ropero', (N, C, D) => {
+      const an = D('Ancho', 1200, 900, 2700, 0, 0), al = D('Alto', 2200, 1600, 2600, 0, 70), fo = D('Fondo', 620, 450, 700, 0, 140);
+      const tb = N('tablero', 0, 240, { mat: 'melamina_blanca', canto: '1' }, 'Cuerpo blanco'), tp = N('tablero', 0, 360, { mat: 'roble', canto: '1' }, 'Puertas roble');
+      const caja = N('caja', 260, 20, { montaje: 'laterales', tras: 'ranura' }); C(an, 'v', caja, 'ancho'); C(al, 'v', caja, 'alto'); C(fo, 'v', caja, 'fondo'); C(tb, 't', caja, 'tablero');
+      const co = N('correderas', 520, 20, { n: 2, solape: 40 }); C(caja, 'mueble', co, 'hueco'); C(tp, 't', co, 'tablero');
+      const dv = N('divisiones', 780, 20, { n: 1, reparto: '1.4, 1' }); C(co, 'mueble', dv, 'hueco'); C(tb, 't', dv, 'tablero');
+      const bm = N('baldas', 1040, 20, { en: '0', n: 1, reparto: '4, 1' }, 'Maletero'); C(dv, 'mueble', bm, 'hueco'); C(tb, 't', bm, 'tablero');
+      const bd = N('baldas', 1300, 20, { en: '2', n: 3, reparto: '1.5, 1, 1, 1' }, 'Baldas derecha'); C(bm, 'mueble', bd, 'hueco'); C(tb, 't', bd, 'tablero');
+      const br = N('barra', 1560, 20, { en: '0' }); C(bd, 'mueble', br, 'hueco');
+      const cj = N('cajones', 1820, 20, { en: '1', n: 2, montaje: 'dentro', guia: '5' }, 'Cajones interiores'); C(br, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente');
+      const bs = N('base', 2080, 20, { tipo: 'zocalo', alto: 80, retr: 0 }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
+      const sa = N('salida', 2340, 40); C(bs, 'piezas', sa, 'piezas');
     }) },
 ];
 

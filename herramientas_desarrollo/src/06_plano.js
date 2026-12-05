@@ -361,12 +361,19 @@ function pintarPlano() {
 }
 
 /* ---------- despiece ---------- */
+// herrajes que lleva una pieza o su apertura (p.herr, abre.herr: compases, guías, clips…); los de la apertura, una vez por apertura
+function sumaHerr(M, p, vistos) {
+  const L = (p.herr || []).slice();
+  if (p.abre && p.abre.herr) { const k = JSON.stringify(p.abre); if (!vistos.has(k)) { vistos.add(k); L.push(...p.abre.herr); } }
+  for (const h of L) { const k = h.nombre + '|' + (h.medidas || ''); const e = M.get(k) || { nombre: h.nombre, mat: h.mat || '', medidas: h.medidas || '', n: 0 }; e.n += h.n; M.set(k, e); }
+}
 function despiece(piezas) {
   piezas = piezas || MODELO;
-  const tableros = new Map(), herrajes = new Map(), ml = new Map();
+  const tableros = new Map(), herrajes = new Map(), ml = new Map(), vistos = new Set();
   for (const p of piezas) {
     const m = infoMat(p.mat), M = medidasPieza(p);
-    if (p.rol === 'tirador' || (p.rol === 'pata' && m.tipo === 'metal')) {
+    sumaHerr(herrajes, p, vistos);
+    if (esHerraje(p)) {
       const k = p.nombre + '|' + p.mat + '|' + M.txt; const h = herrajes.get(k) || { nombre: p.nombre, mat: m.n, medidas: M.txt, n: 0 }; h.n++; herrajes.set(k, h); continue;
     }
     const C = medidasCorte(p), nt = (p.taladros || []).length;

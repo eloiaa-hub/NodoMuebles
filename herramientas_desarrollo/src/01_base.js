@@ -1,6 +1,6 @@
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.9';
+const VERSION = '0.10';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -30,6 +30,7 @@ const MATERIALES = {
   metal_negro: { n: 'Metal negro', tipo: 'metal', hex: '#2a2c2f', rough: .45, metal: .55 },
   aluminio: { n: 'Aluminio', tipo: 'metal', hex: '#c3c6ca', rough: .32, metal: 1 },
   laton: { n: 'Latón', tipo: 'metal', hex: '#c8a25a', rough: .28, metal: 1 },
+  plastico_negro: { n: 'Plástico negro', tipo: 'metal', hex: '#1e1f21', rough: .6, metal: 0 },
   cristal: { n: 'Cristal', tipo: 'cristal', hex: '#dcebe7' },
 };
 const MAT_TABLERO = Object.keys(MATERIALES).filter(k => !['metal', 'cristal'].includes(MATERIALES[k].tipo)).concat(['cristal']);

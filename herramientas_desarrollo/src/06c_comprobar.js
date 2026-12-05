@@ -14,6 +14,7 @@ function comprobar(piezas) {
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
     const a = P[i], b = P[j];
     if (a.rol === 'tirador' && b.rol === 'tirador') continue;
+    if (a.abre && b.abre && a.abre.t === 'd' && b.abre.t === 'd' && JSON.stringify(a.abre) === JSON.stringify(b.abre)) continue;
     const ranura = (a.ranura || b.ranura) && (a.rol === 'trasera' || b.rol === 'trasera');
     if (!solapan(a, b, ranura ? (a.ranura || b.ranura) + .5 : .5)) continue;
     const k = [a.nombre, b.nombre].sort().join('|'); if (vistos.has(k + a.id)) continue; vistos.add(k + a.id);
@@ -24,7 +25,7 @@ function comprobar(piezas) {
   for (const p of P) if (p.abre && p.abre.t === 'c') { const k = JSON.stringify(p.abre); if (!cajones.has(k)) cajones.set(k, []); cajones.get(k).push(p); }
   for (const g of cajones.values()) {
     const b = cajaDe(g), fr = g.find(p => p.rol === 'frente') || g[0];
-    const delante = P.filter(q => !g.includes(q) && q.z >= b.z1 - .5 && q.x < b.x1 - .5 && q.x + q.w > b.x0 + .5 && q.y < b.y1 - .5 && q.y + q.h > b.y0 + .5 && !(q.abre && q.abre.t === 'c'));
+    const delante = P.filter(q => !g.includes(q) && !(g[0].abre.dentro && ['puerta', 'marco', 'cristal', 'corredera', 'tirador'].includes(q.rol)) && q.z >= b.z1 - .5 && q.x < b.x1 - .5 && q.x + q.w > b.x0 + .5 && q.y < b.y1 - .5 && q.y + q.h > b.y0 + .5 && !(q.abre && q.abre.t === 'c'));
     if (delante.length) add(delante.some(q => q.rol === 'puerta') ? 'aviso' : 'error', `«${fr.nombre}» choca al abrirse con «${delante[0].nombre}»`, [fr, delante[0]], delante.some(q => q.rol === 'puerta') ? 'Hay que abrir la puerta antes de sacar el cajón: comprueba que el cajón queda detrás de la puerta con holgura.' : 'Quita lo que hay delante del cajón o cambia de hueco.');
   }
   // 3. baldas que se comban con la carga
@@ -47,7 +48,7 @@ function comprobar(piezas) {
   // 6. piezas que no caben en el tablero, o muy estrechas para mecanizarlas
   const O = OPC_CORTE, Lmax = O.L - 2 * O.margen, Amax = O.A - 2 * O.margen;
   for (const p of P) {
-    if (['tirador', 'pata'].includes(p.rol) || infoMat(p.mat).tipo === 'cristal') continue;
+    if (esHerraje(p) || p.rol === 'pata' || infoMat(p.mat).tipo === 'cristal') continue;
     const C = medidasCorte(p);
     if (C.largo > Lmax || C.ancho > Amax) add('error', `«${p.nombre}» (${fmt(C.largo)} × ${fmt(C.ancho)}) no cabe en el tablero de ${O.L} × ${O.A}`, [p], 'Elige un tablero mayor en la pestaña Corte o parte la pieza (por ejemplo, dos módulos).');
     else if (C.ancho < 30 && p.rol !== 'fondocajon') add('aviso', `«${p.nombre}» tiene solo ${fmt(C.ancho)} mm de ancho`, [p], 'Las piezas tan estrechas son difíciles de sujetar en la CNC y de chapar.');
