@@ -176,6 +176,16 @@ prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben',
   cierto(await p.evaluate(() => !document.querySelector('#p3d').classList.contains('oculto')), 'el ojo no lleva a la vista 3D');
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('intercambio: STEP, proyecto de Boceto y paquete de MUEBLECAD', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const r = await p.evaluate(() => { const s = __app.textoSTEP(), b = __app.proyectoBoceto(), m = __app.paqueteMueblecad(), n = __app.MODELO().length;
+    return { n, solidos: (s.match(/MANIFOLD_SOLID_BREP\(/g) || []).length, fin: /END-ISO-10303-21;\n$/.test(s), mm: /SI_UNIT\(\.MILLI\.,\.METRE\.\)/.test(s), bp: b.piezas.length, grupos: Object.values(b.grupos).map(g => g.mov.tipo).sort().join(','), cm: b.piezas[0].h, mt: m.tipo, mp: m.piezas.length, tal: m.piezas.reduce((a, x) => a + x.tal.length, 0), ap: m.aperturas.length }; });
+  cierto(r.solidos === r.n && r.fin && r.mm, 'STEP: ' + JSON.stringify(r));
+  cierto(r.bp === r.n && r.grupos === 'cajon,cajon,cajon,der,izq', 'Boceto: ' + JSON.stringify(r));
+  cierto(r.mt === 'boceto-mueble' && r.mp > 20 && r.tal > 50 && r.ap === 2, 'MUEBLECAD: ' + JSON.stringify(r));
+  const f = await bajar(p, () => p.evaluate(() => __app.exportar('step')));
+  cierto(fs.readFileSync(f, 'latin1').startsWith('ISO-10303-21;'), 'archivo STEP');
+});
 prueba('guardar y abrir: el mismo mueble', async ctx => {
   const p = await abrir(ctx, 'aparador');
   const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));

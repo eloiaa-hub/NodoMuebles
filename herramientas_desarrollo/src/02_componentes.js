@@ -36,6 +36,7 @@ function cajaDe(piezas, sinHerrajes) {
 function moverPieza(p, dx, dy, dz) {
   const q = Object.assign({}, p, { x: p.x + dx, y: p.y + dy, z: p.z + dz });
   if (p.abre && p.abre.p) q.abre = Object.assign({}, p.abre, { p: [p.abre.p[0] + dx, p.abre.p[1] + dy, p.abre.p[2] + dz] });
+  else if (p.abre && p.abre.g) q.abre = Object.assign({}, p.abre, { g: p.abre.g + '@' + Math.round(dx) + ',' + Math.round(dy) + ',' + Math.round(dz) });
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[0] + dx, t.c[1] + dy, t.c[2] + dz] }));
   return q;
 }
@@ -45,7 +46,7 @@ function girarPieza90(p) {
   if (p.eje === 'x') q.eje = 'z'; else if (p.eje === 'z') q.eje = 'x';
   if (p.abre) {
     const a = Object.assign({}, p.abre), g = v => [v[2], v[1], -v[0]];
-    if (a.p) a.p = g(a.p); if (a.a) a.a = g(a.a); if (a.v) a.v = g(a.v);
+    if (a.p) a.p = g(a.p); if (a.a) a.a = g(a.a); if (a.v) a.v = g(a.v); if (a.g) a.g += 'r';
     q.abre = a;
   }
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[2], t.c[1], -t.c[0]], n: [t.n[2], t.n[1], -t.n[0]] }));
@@ -290,7 +291,7 @@ comp('cajones', {
       let y = m.y0;
       for (let k = 0; k < n; k++) {
         const fy0 = y, fy1 = y + alturas[k]; y = fy1 + g;
-        const abre = { t: 'c', v: [0, 0, Math.round(L * .8)] };
+        const abre = { t: 'c', v: [0, 0, Math.round(L * .8)], g: 'c' + Math.round(h.x) + '_' + Math.round(fy0) }; // g: para saber qué piezas son del mismo cajón
         const sy0 = Math.max(h.y, fy0), sy1 = Math.min(h.y + h.h, fy1), by = sy0 + 12;
         let hc = clamp(sy1 - sy0 - 40, 40, 250); if (by + fg + hc > sy1 - 6) hc = sy1 - 6 - by - fg;
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');

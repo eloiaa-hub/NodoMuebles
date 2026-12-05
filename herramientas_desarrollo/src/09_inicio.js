@@ -73,6 +73,7 @@ function iniciarBarra() {
   $('#bExportar').onclick = e => menuBoton(e.currentTarget, [
     ['🧊 OBJ (malla 3D, mm)', () => exportar('obj')], ['🧊 OBJ con materiales (.zip con .obj y .mtl)', () => exportar('objzip')], ['🖨 STL (impresión 3D, mm)', () => exportar('stl')], '-',
     ['📐 Plano en DXF (vistas y cotas)', () => exportar('dxf')], ['✂ Piezas en DXF a tamaño real (CNC, láser)', () => exportar('dxfpiezas')], ['📄 Plano en PDF (con el despiece)', () => exportar('pdf')], ['🖼 Plano en SVG', () => exportar('svg')], '-',
+    ['🧱 STEP (sólidos, para programas de CAD)', () => exportar('step')], '-', ['🎨 Proyecto para Boceto a Render 3D (.json)', () => exportar('boceto')], ['📏 Plano de taller para MUEBLECAD 2D (.json)', () => exportar('mueblecad')], '-',
     ['📋 Despiece en CSV (hoja de cálculo)', () => exportar('csv')], ['🗂 Modelo calculado en JSON (piezas y medidas)', () => exportar('modelo')], ['📷 Imagen de la vista 3D (PNG)', () => exportar('png')]]);
   $('#bFoto').onclick = dialogoFoto;
   $('#bTema').onclick = () => { const r = document.documentElement, t = r.dataset.theme === 'dark' ? 'light' : 'dark'; r.dataset.theme = t; try { localStorage.setItem('mueblesNodos.tema', t); } catch (e) { } aplicarTema3D(); pintarCables(); };
@@ -109,7 +110,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

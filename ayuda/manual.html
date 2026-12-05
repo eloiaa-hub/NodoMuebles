@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.5 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.6 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -269,6 +269,9 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><th>Formato</th><th>Qué lleva</th><th>Para qué</th></tr>
 <tr><td>OBJ</td><td>Malla 3D de todas las piezas (cada pieza es un objeto, con su material), en mm, Y hacia arriba.</td><td>Blender, SketchUp, Rhino, Fusion, SolidCraft…</td></tr>
 <tr><td>OBJ con materiales (.zip)</td><td>El .obj y el .mtl con los colores.</td><td>Igual, con colores.</td></tr>
+<tr><td>STEP</td><td>Un sólido por pieza (B-rep, en mm), con el nombre de la pieza. Las piezas redondas van como prismas de 32 lados.</td><td>SolidCraft, FreeCAD, Fusion, SolidWorks, Onshape… (se pueden editar como sólidos, no como malla).</td></tr>
+<tr><td>Proyecto para Boceto a Render 3D</td><td>Las piezas en cm con sus materiales; cada puerta y cada cajón en un grupo que se abre.</td><td>Abrir con «📂 Abrir» en Boceto a Render 3D, para el render, los ensambles o las piezas inclinadas.</td></tr>
+<tr><td>Plano de taller para MUEBLECAD 2D</td><td>Las vistas, las piezas con material, grueso, veta, cantos por lado y taladros, las aperturas de las puertas y la lista de herrajes.</td><td>Abrir con «Abrir» en MUEBLECAD 2D: hace la lámina de conjunto y la de piezas para acotar y presupuestar.</td></tr>
 <tr><td>STL</td><td>Malla binaria de todo el mueble, en mm.</td><td>Impresión 3D de maquetas (escala en el programa de impresión), visores 3D.</td></tr>
 <tr><td>Plano en DXF</td><td>Las vistas, cotas, textos y el cajetín, en capas (CONTORNO, OCULTAS, COTAS, TEXTO, MARCO), DXF R12. Dibujado a tamaño real: la hoja A3 sale a la escala del plano.</td><td>LibreCAD, AutoCAD, QCAD…</td></tr>
 <tr><td>Piezas en DXF</td><td>Cada pieza plana a medida de corte (1:1) como contorno cerrado, con su número y medidas, una capa por material y grosor, y sus taladros en capas por diámetro y profundidad.</td><td>CAM de la CNC, cortadora láser, optimizador de corte.</td></tr>
@@ -315,6 +318,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.5 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.6 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

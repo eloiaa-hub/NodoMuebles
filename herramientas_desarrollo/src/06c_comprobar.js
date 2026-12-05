@@ -21,7 +21,7 @@ function comprobar(piezas) {
   }
   // 2. cajones que al abrirse chocan con lo que tienen delante
   const cajones = new Map();
-  for (const p of P) if (p.abre && p.abre.t === 'c') { const k = JSON.stringify(p.abre.v) + '|' + p.nombre.replace(/^.* de cajón ?/, ''); if (!cajones.has(k)) cajones.set(k, []); cajones.get(k).push(p); }
+  for (const p of P) if (p.abre && p.abre.t === 'c') { const k = JSON.stringify(p.abre); if (!cajones.has(k)) cajones.set(k, []); cajones.get(k).push(p); }
   for (const g of cajones.values()) {
     const b = cajaDe(g), fr = g.find(p => p.rol === 'frente') || g[0];
     const delante = P.filter(q => !g.includes(q) && q.z >= b.z1 - .5 && q.x < b.x1 - .5 && q.x + q.w > b.x0 + .5 && q.y < b.y1 - .5 && q.y + q.h > b.y0 + .5 && !(q.abre && q.abre.t === 'c'));

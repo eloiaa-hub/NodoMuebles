@@ -130,8 +130,8 @@ function herrajesDeTaladros(piezas) {
 }
 // La pieza plana para cortar: rectángulo de corte (largo × ancho) y los taladros en sus coordenadas (u a lo largo, v a lo ancho; origen en la esquina).
 // Taladros: cara 'A' (entran por la cara de arriba del grueso), 'B' (por la de abajo) o 'canto' (con la dirección hacia dentro du, dv).
-function piezaPlana(p) {
-  const E = ejesPieza(p), C = medidasCorte(p), mn = min3(p), t = C.cantos.t >= 1 ? C.cantos.t : 0;
+function piezaPlana(p, final) { // final: medidas terminadas (sin descontar el canto)
+  const E = ejesPieza(p), C = final ? Object.assign(medidasPieza(p), { cantos: cantosPieza(p) }) : medidasCorte(p), mn = min3(p), t = !final && C.cantos.t >= 1 ? C.cantos.t : 0;
   const tiene = (k, s) => C.cantos.caras.some(([kk, ss]) => kk === k && ss === s);
   const du0 = tiene(E.l, -1) ? t : 0, dv0 = tiene(E.a, -1) ? t : 0;
   const tal = (p.taladros || []).map(h => {

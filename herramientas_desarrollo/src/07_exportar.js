@@ -240,6 +240,9 @@ function exportar(tipo) {
     case 'pdf': return exportarPDF();
     case 'svg': { const pl = generarPlano(MODELO); return descargar(nombreArchivo() + '_plano.svg', svgDeEntidades(pl.ents, pl.esc, pl.hoja), 'image/svg+xml'); }
     case 'csv': return exportarCSV();
+    case 'step': descargar(nombreArchivo() + '.step', bytesLatin1(textoSTEP()), 'model/step'); return aviso('STEP en mm: un sólido por pieza (las piezas redondas, como prismas de 32 lados)', 5000);
+    case 'boceto': descargar(nombreArchivo() + '.boceto.json', JSON.stringify(proyectoBoceto()), 'application/json'); return aviso('Ábrelo en Boceto a Render 3D con «📂 Abrir»: puertas y cajones van en grupos que se abren', 6000);
+    case 'mueblecad': descargar(nombreArchivo() + '.mueblecad.json', JSON.stringify(paqueteMueblecad()), 'application/json'); return aviso('Ábrelo en MUEBLECAD 2D con «Abrir»: hace la lámina de conjunto y la de piezas, con cantos y taladros', 6000);
     case 'png': { if (!contexto3D) return; renderer.render(escena, camara); $('#c3d').toBlob(b => descargar(nombreArchivo() + '_3d.png', b), 'image/png'); return; }
   }
 }
