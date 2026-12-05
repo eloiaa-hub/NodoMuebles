@@ -33,7 +33,7 @@ function iniciar3D() {
     if (!abajo || Math.hypot(e.clientX - abajo.x, e.clientY - abajo.y) > 4 || e.button !== 0) return;
     const p = piezaBajo(e);
     if (p) { const id = nodoDePieza(p); seleccion.clear(); if (id) seleccion.add(id); cableSel = null; marcarSeleccion(); if (id) irANodo(id); infoPieza(p); }
-    else { seleccion.clear(); marcarSeleccion(); $('#info3d').textContent = ''; }
+    else { seleccion.clear(); resaltePiezas.clear(); marcarSeleccion(); $('#info3d').textContent = ''; }
   });
   cv.addEventListener('pointermove', e => { if (e.buttons) return; const p = piezaBajo(e); cv.style.cursor = p ? 'pointer' : ''; $('#pista3d').style.display = p ? 'block' : 'none'; if (p) { const pi = $('#pista3d'); pi.textContent = p.nombre + ' · ' + medidasPieza(p).txt + ' · ' + infoMat(p.mat).n; const r = cv.getBoundingClientRect(); pi.style.left = (e.clientX - r.left + 14) + 'px'; pi.style.top = (e.clientY - r.top + 14) + 'px'; } });
   cv.addEventListener('pointerleave', () => { $('#pista3d').style.display = 'none'; });
@@ -89,7 +89,7 @@ function materialPara(mk, modoM, resaltado) {
   const clave = mk + '|' + modoM + '|' + (resaltado ? 1 : 0);
   if (cacheMat.has(clave)) return cacheMat.get(clave);
   const m = infoMat(mk); let mat;
-  const col = resaltado ? '#3fae5a' : m.hex;
+  const col = mk === '__rojo' ? '#d23a2a' : resaltado ? '#3fae5a' : m.hex;
   if (modoM === 'realista' && !resaltado) {
     if (m.tipo === 'madera') {
       const b = window.TEXTURAS_PBR && TEXTURAS_PBR[m.pbr];
@@ -110,7 +110,7 @@ function materialPara(mk, modoM, resaltado) {
     mat = new T.MeshStandardMaterial({ color: col, roughness: m.tipo === 'metal' ? .4 : .78, metalness: m.tipo === 'metal' ? .5 : 0,
       transparent: transp, opacity: modoM === 'transp' ? (resaltado ? .7 : .22) : m.tipo === 'cristal' ? .35 : 1, depthWrite: !transp,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, visible: modoM !== 'aristas' || resaltado });
-    if (resaltado) mat.emissive = new T.Color('#1d5a2a');
+    if (resaltado) mat.emissive = new T.Color(mk === '__rojo' ? '#5a1010' : '#1d5a2a');
   }
   cacheMat.set(clave, mat); return mat;
 }
@@ -184,6 +184,8 @@ function resaltar3D() {
   if (!contexto3D) return;
   const oscuro = document.documentElement.dataset.theme === 'dark';
   for (const o of objPieza.values()) {
+    const rojo = resaltePiezas.has(o.p.id);
+    if (rojo) { const m = materialPara('__rojo', modo3D === 'realista' ? 'solido' : modo3D, true); o.malla.material = m; if (o.aristas) o.aristas.material.color.set(0xb02020); continue; }
     const res = [...seleccion].some(id => piezaDeNodo(o.p, id));
     if (modo3D !== 'realista' || res) { const m = materialPara(o.p.mat, res ? (modo3D === 'realista' ? 'solido' : modo3D) : modo3D, res); if (o.malla.material !== m) o.malla.material = m; }
     else { const m = materialPara(o.p.mat, 'realista', false); if (o.malla.material !== m) o.malla.material = m; }

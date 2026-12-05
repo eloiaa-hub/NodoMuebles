@@ -12,6 +12,7 @@ function actualizarVistas() {
   construir3D();
   clearTimeout(tPlano);
   tPlano = setTimeout(() => { if (pestanaVista === 'plano') pintarPlano(); if (pestanaVista === 'despiece') pintarDespiece(); if (pestanaVista === 'corte') pintarCorte(); }, 60);
+  actualizarRevision();
   const b = cajaDe(MODELO, true), nErr = Object.values(RES).filter(r => r.est === 'error').length;
   $('#estadoModelo').textContent = MODELO.length
     ? `${MODELO.length} piezas · ${fmt(b.x1 - b.x0)} × ${fmt(b.y1 - b.y0)} × ${fmt(b.z1 - b.z0)} mm (ancho × alto × fondo)${MODELO_ORIGEN === 'sueltas' ? ' · sin nodo «Mueble»: se ven las piezas sueltas' : ''}`
@@ -21,9 +22,9 @@ function actualizarVistas() {
 function cambiarPestanaVista(k) {
   pestanaVista = k;
   $$('#pestanasVista [data-v]').forEach(b => b.classList.toggle('activo', b.dataset.v === k));
-  $('#p3d').classList.toggle('oculto', k !== '3d'); $('#pPlano').classList.toggle('oculto', k !== 'plano'); $('#pDesp').classList.toggle('oculto', k !== 'despiece'); $('#pCorte').classList.toggle('oculto', k !== 'corte');
+  $('#p3d').classList.toggle('oculto', k !== '3d'); $('#pPlano').classList.toggle('oculto', k !== 'plano'); $('#pDesp').classList.toggle('oculto', k !== 'despiece'); $('#pCorte').classList.toggle('oculto', k !== 'corte'); $('#pRevisar').classList.toggle('oculto', k !== 'revisar');
   $('#herr3d').classList.toggle('oculto', k !== '3d');
-  if (k === 'plano') pintarPlano(); if (k === 'despiece') pintarDespiece(); if (k === 'corte') pintarCorte(); if (k === '3d') redimensionar3D();
+  if (k === 'plano') pintarPlano(); if (k === 'despiece') pintarDespiece(); if (k === 'corte') pintarCorte(); if (k === 'revisar') pintarRevision(); if (k === '3d') redimensionar3D();
 }
 function nuevoDiseno() {
   G = grafoEjemplo('Mueble nuevo', (N, C) => { const t = N('tablero', 0, 230), c = N('caja', 260, 20), s = N('salida', 560, 60); C(t, 't', c, 'tablero'); C(c, 'piezas', s, 'piezas'); });
@@ -94,6 +95,7 @@ function iniciarBarra() {
   $('#cPersp').onchange = e => { OPC_PLANO.perspectiva = e.target.checked; plano(); };
   $('#cHojasPdf').onchange = e => { OPC_PLANO.hojasPiezas = e.target.checked; plano(); };
   $('#cOcultas').onchange = e => { OPC_PLANO.ocultas = e.target.checked; pintarPlano(); };
+  $('#sCarga').onchange = e => { OPC_COMPROBAR.carga = +e.target.value; actualizarRevision(); };
   $('#cCotas').onchange = e => { OPC_PLANO.cotas = e.target.checked; pintarPlano(); };
   $('#cCadenas').onchange = e => { OPC_PLANO.cadenas = e.target.checked; pintarPlano(); };
   $('#bPlanoPDF').onclick = () => exportar('pdf'); $('#bPlanoDXF').onclick = () => exportar('dxf'); $('#bPiezasDXF').onclick = () => exportar('dxfpiezas'); $('#bDespCSV').onclick = () => exportar('csv');
@@ -107,7 +109,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

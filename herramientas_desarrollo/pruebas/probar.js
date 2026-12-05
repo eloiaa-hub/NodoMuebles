@@ -162,6 +162,20 @@ prueba('plano: sección rayada, perspectiva, hoja y escala a mano, hojas de piez
   cierto(/Techo/.test(t) && /1500/.test(t), 'hoja de piezas del PDF: ' + t.slice(0, 120));
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));
+  await p.evaluate(() => { const n = __app.G().nodos.find(n => n.tipo === 'cajones'); n.v.en = '0'; __app.todoCambiado(); });
+  const r = await p.evaluate(() => __app.REVISION().map(r => r.nivel + ' ' + r.msg));
+  cierto(r.some(m => /^error .*se meten/.test(m)), 'no ve los cajones metidos en las puertas: ' + r.join(' | '));
+  await p.evaluate(() => { __app.cargarEjemplo('estanteria'); const n = __app.G().nodos.find(n => n.nom === 'Ancho'); n.v.valor = 1400; __app.todoCambiado(); });
+  const r2 = await p.evaluate(() => __app.REVISION().map(r => r.nivel + ' ' + r.msg));
+  cierto(r2.some(m => /^error 4 × «Balda móvil».*combará/.test(m)) && r2.some(m => /no cabe en el tablero/.test(m)) && r2.some(m => /volcar/.test(m)), 'revisión de la estantería ancha: ' + r2.join(' | '));
+  cierto(/✖/.test(await p.textContent('#bRevision')), 'el botón no avisa');
+  await p.click('#bRevision'); await p.click('.revision li button'); await p.waitForTimeout(200);
+  cierto(await p.evaluate(() => !document.querySelector('#p3d').classList.contains('oculto')), 'el ojo no lleva a la vista 3D');
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('guardar y abrir: el mismo mueble', async ctx => {
   const p = await abrir(ctx, 'aparador');
   const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));

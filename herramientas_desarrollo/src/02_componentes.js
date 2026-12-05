@@ -176,7 +176,7 @@ comp('caja', {
         piezas.push(pieza('Techo', 'techo', t, H - t, zb, W - 2 * t, t, D - zb, tb.mat, ext), pieza('Suelo', 'suelo', t, 0, zb, W - 2 * t, t, D - zb, tb.mat, ext));
       }
       if (V.tras === 'clavada') piezas.push(pieza('Trasera', 'trasera', 0, 0, 0, W, H, g, tt.mat, { canto: '0' }));
-      if (V.tras === 'ranura') piezas.push(pieza('Trasera', 'trasera', t - 8, t - 8, 10, W - 2 * t + 16, H - 2 * t + 16, g, tt.mat, { canto: '0' }));
+      if (V.tras === 'ranura') piezas.push(pieza('Trasera', 'trasera', t - 8, t - 8, 10, W - 2 * t + 16, H - 2 * t + 16, g, tt.mat, { canto: '0', ranura: 8 })); // entra 8 mm en la ranura de los costados
       const h = hueco(t, t, zi, W - 2 * t, H - 2 * t, D - zi, { i: t, d: t, a: t, b: t });
       huecos.push(h); muebles.push({ _t: 'mueble', piezas: piezas.slice(n0), huecos: [h] });
     });

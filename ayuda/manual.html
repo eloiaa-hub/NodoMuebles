@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.4 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.5 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -64,11 +64,12 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <a href="#foto">11. Render fotorrealista</a><br>
   <a href="#plano">12. Plano y despiece</a><br>
   <a href="#fabricar">13. Fabricar: cantos, uniones, corte y CNC</a><br>
-  <a href="#exportar">14. Exportar</a><br>
-  <a href="#guardar">15. Guardar y abrir</a><br>
-  <a href="#teclas">16. Atajos de teclado</a><br>
-  <a href="#modulos">17. Módulos</a><br>
-  <a href="#limites">18. Límites de esta versión</a><br>
+  <a href="#revisar">14. Revisar el diseño</a><br>
+  <a href="#exportar">15. Exportar</a><br>
+  <a href="#guardar">16. Guardar y abrir</a><br>
+  <a href="#teclas">17. Atajos de teclado</a><br>
+  <a href="#modulos">18. Módulos</a><br>
+  <a href="#limites">19. Límites de esta versión</a><br>
 </div>
 
 <h2 id="que">1. Qué es</h2>
@@ -250,7 +251,20 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <div class="caja ojo">Comprueba siempre el programa en el simulador de G-code antes de cortar, y que las herramientas y la sujeción del tablero son las de tu máquina.</div>
 <p>Cada pieza se pone con la cara que tiene más taladros hacia arriba. En los DXF, cada taladro va en una capa con su diámetro y profundidad (<code>TALADRO_D8_P12</code>, <code>TALADRO_D35_P12.5</code>, <code>TALADRO_D4_PASANTE</code>); los de la cara de abajo llevan <code>_CARA_B</code> y los de canto, <code>CANTO_D8_P25</code>.</p>
 
-<h2 id="exportar">14. Exportar</h2>
+<h2 id="revisar">14. Revisar el diseño</h2>
+<p>El último botón de las pestañas de vista (<b>✔ Revisado</b>, <b>⚠ avisos</b> o <b>✖ errores</b>) comprueba el mueble cada vez que cambia algo:</p>
+<ul>
+  <li><b>Piezas que se meten unas en otras</b> con el mueble cerrado (por ejemplo, cajones y puertas en el mismo hueco). La trasera en ranura no cuenta.</li>
+  <li><b>Cajones que chocan al abrirse</b> con lo que tienen delante (si es una puerta, es un aviso: hay que abrirla antes).</li>
+  <li><b>Baldas que se comban</b>: calcula la flecha de cada balda con la carga elegida (ropa 50, libros 100 o pesada 150 kg/m²), con la rigidez del tablero a largo plazo. Avisa si pasa de 1/300 de su largo y da error si pasa de 1/150. Las baldas fijas se doblan menos que las móviles.</li>
+  <li><b>Vuelco</b>: muebles de más de 1100 mm de alto con poco fondo (alto más de 3,2 veces el fondo): hay que fijarlos a la pared.</li>
+  <li><b>Puertas</b> de más de 600 mm de ancho o de 2000 mm de alto.</li>
+  <li><b>Piezas que no caben en el tablero</b> de la pestaña Corte, o de menos de 30 mm de ancho.</li>
+  <li><b>Piezas sueltas</b>, que no tocan ninguna otra.</li>
+</ul>
+<p>Con 👁 se ven en rojo, en la vista 3D, las piezas de cada problema. Es una ayuda para no olvidar nada: no sustituye al cálculo ni a la prueba en el taller.</p>
+
+<h2 id="exportar">15. Exportar</h2>
 <table>
 <tr><th>Formato</th><th>Qué lleva</th><th>Para qué</th></tr>
 <tr><td>OBJ</td><td>Malla 3D de todas las piezas (cada pieza es un objeto, con su material), en mm, Y hacia arriba.</td><td>Blender, SketchUp, Rhino, Fusion, SolidCraft…</td></tr>
@@ -266,10 +280,10 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 </table>
 <p>Las exportaciones salen siempre con el mueble cerrado (sin abrir puertas ni cajones).</p>
 
-<h2 id="guardar">15. Guardar y abrir</h2>
+<h2 id="guardar">16. Guardar y abrir</h2>
 <p><b>💾 Guardar</b> descarga un archivo <code>.muebles.json</code> con los nodos, los cables y los valores: es el diseño editable. <b>📂 Abrir</b> lo vuelve a cargar. Además, el programa guarda solo el último diseño en el navegador, pero eso se pierde si se borran los datos del navegador o se cambia de ordenador.</p>
 
-<h2 id="teclas">16. Atajos de teclado</h2>
+<h2 id="teclas">17. Atajos de teclado</h2>
 <table>
 <tr><th>Tecla</th><th>Acción</th></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
@@ -284,7 +298,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td><kbd>Esc</kbd></td><td>Quitar la selección, cerrar menús y ventanas</td></tr>
 </table>
 
-<h2 id="modulos">17. Módulos</h2>
+<h2 id="modulos">18. Módulos</h2>
 <p>Un <b>módulo</b> junta varios nodos en uno, como los «clusters» de Grasshopper: por ejemplo, un «Bajo de cocina» hecho con caja, puerta y balda que se usa varias veces con anchos distintos.</p>
 <ul>
   <li><b>Hacer un módulo</b>: selecciona los nodos (marco o <kbd>Mayús</kbd>+clic) → clic derecho → <b>Agrupar en un módulo</b>, y ponle nombre. Los <b>deslizadores</b> que queden dentro pasan a ser <b>entradas</b> del módulo (con su valor); los cables que llegaban de fuera también son entradas, y los que salían, salidas. Si no salía ningún cable, la salida es el último mueble.</li>
@@ -293,7 +307,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El programa trae dos módulos de ejemplo: «Bajo de cocina con puerta» y «Cajonera de cocina». El ejemplo «Cocina hecha con módulos» los usa.</li>
 </ul>
 
-<h2 id="limites">18. Límites de esta versión</h2>
+<h2 id="limites">19. Límites de esta versión</h2>
 <ul>
   <li>Solo muebles de tipo caja, con piezas rectas alineadas con los ejes (y patas, pomos y tiradores). Aún no hay piezas inclinadas, curvas ni ensambles (están en Boceto a Render 3D).</li>
   <li>Los taladros de canto no salen en el G-code (necesitan taladro horizontal).</li>
@@ -301,6 +315,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.4 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.5 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

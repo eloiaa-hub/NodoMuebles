@@ -45,7 +45,7 @@
   <div id="divisor" class="divisor" title="Arrastra para repartir el espacio"></div>
   <section id="vistas" class="vistas">
     <div class="barraVista">
-      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button><button data-v="corte">✂ Corte</button></div>
+      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button><button data-v="corte">✂ Corte</button><button data-v="revisar" id="bRevision" class="revOk">✔ Revisado</button></div>
       <div id="herr3d" class="grupo">
         <div id="modos3d" class="segmentado">
           <button data-m="solido" class="activo" title="Sólido con aristas: rápido, para diseñar">Sólido</button>
@@ -98,6 +98,10 @@
         <button id="bCortePDF">📄 Hojas de corte</button><button id="bCorteDXF">📐 DXF tableros</button><button id="bGcode" class="primario">⚙ G-code</button>
       </div>
       <div id="zonaCorte" class="tablaDespiece"></div>
+    </div>
+    <div id="pRevisar" class="panelVista oculto">
+      <div class="herrPlano"><label title="Lo que pesa lo que se pone en las baldas, por metro cuadrado">Carga de las baldas <select id="sCarga"><option value="50">Ligera: ropa, objetos (50 kg/m²)</option><option value="100" selected>Libros (100 kg/m²)</option><option value="150">Pesada: vajilla, archivos (150 kg/m²)</option></select></label></div>
+      <div id="zonaRevision" class="tablaDespiece"></div>
     </div>
     <div id="pDesp" class="panelVista oculto">
       <div class="herrPlano"><span class="suave">Piezas iguales agrupadas</span><span class="crece"></span><button id="bDespCSV">📋 CSV</button><button id="bPiezasDXF">✂ Piezas en DXF</button></div>
