@@ -51,6 +51,7 @@ function moverPieza(p, dx, dy, dz) {
   else if (p.abre && p.abre.g) q.abre = Object.assign({}, p.abre, { g: p.abre.g + '@' + Math.round(dx) + ',' + Math.round(dy) + ',' + Math.round(dz) });
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[0] + dx, t.c[1] + dy, t.c[2] + dz] }));
   if (p.inc) q.inc = p.inc.map(r => Object.assign({}, r, { piv: [r.piv[0] + dx, r.piv[1] + dy, r.piv[2] + dz] }));
+  if (p.mec) q.mec = moverMec(p.mec, [dx, dy, dz]);
   return q;
 }
 // giro de 90° alrededor del eje vertical: (x, y, z) → (z, y, −x)
@@ -64,6 +65,7 @@ function girarPieza90(p) {
   }
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[2], t.c[1], -t.c[0]], n: [t.n[2], t.n[1], -t.n[0]] }));
   if (p.inc) q.inc = p.inc.map(r => ({ eje: r.eje === 'x' ? 'z' : 'x', ang: r.eje === 'x' ? -r.ang : r.ang, piv: [r.piv[2], r.piv[1], -r.piv[0]] }));
+  if (p.mec) q.mec = girarMec(p.mec, v => [v[2], v[1], -v[0]]);
   return q;
 }
 function tirador(tipo, mat, cx, cy, zf, vertical, largo, abre) { // tirador centrado en (cx, cy) sobre la cara z = zf
@@ -290,7 +292,7 @@ comp('puertas', {
 comp('cajones', {
   n: 'Cajones', cat: 'mueble', ico: '☷', desc: 'Cajones apilados en el hueco: frente, dos laterales, delantera, trasera y fondo, sobre guías laterales. «Reparto»: proporciones de los frentes, de abajo arriba.',
   ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
-    { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
+    { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }, { k: 'curva', n: 'Frente curvo (flecha)', t: 'num', def: 0, opc: true }],
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)'], ['dentro', 'Dentro, detrás de puertas']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
@@ -316,13 +318,14 @@ comp('cajones', {
         let hc = clamp(sy1 - sy0 - 40, 40, 250); if (by + fg + hc > sy1 - 6) hc = sy1 - 6 - by - fg;
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');
         const nm = n > 1 ? ' ' + (k + 1) : '', z0 = zcaja - L;
-        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, { canto: tf.canto, cantoTodos: tf.todos, abre }));
+        const cv = clamp(+(I.curva && I.curva[0]) || 0, 0, (m.x1 - m.x0) / 4);
+        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, Object.assign({ canto: tf.canto, cantoTodos: tf.todos, abre }, cv ? { curva: cv } : {})));
         piezas.push(pieza('Fondo de cajón' + nm, 'fondocajon', bx0, by, z0, bx1 - bx0, fg, L, tcj.mat, { canto: '0', abre }));
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx0, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
-        if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
+        if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf + cv, false, Math.min(160, m.x1 - m.x0 - 80), abre));
         abre.herr = [{ nombre: V.guia === '5' ? 'Guía oculta de cajón (par)' : 'Guía lateral de cajón (par)', n: 1, medidas: L + ' mm' }];
       }
       return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones

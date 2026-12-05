@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.10';
+const VERSION = '0.11';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -149,6 +149,7 @@ function moverPieza(p, dx, dy, dz) {
   else if (p.abre && p.abre.g) q.abre = Object.assign({}, p.abre, { g: p.abre.g + '@' + Math.round(dx) + ',' + Math.round(dy) + ',' + Math.round(dz) });
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[0] + dx, t.c[1] + dy, t.c[2] + dz] }));
   if (p.inc) q.inc = p.inc.map(r => Object.assign({}, r, { piv: [r.piv[0] + dx, r.piv[1] + dy, r.piv[2] + dz] }));
+  if (p.mec) q.mec = moverMec(p.mec, [dx, dy, dz]);
   return q;
 }
 // giro de 90° alrededor del eje vertical: (x, y, z) → (z, y, −x)
@@ -162,6 +163,7 @@ function girarPieza90(p) {
   }
   if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[2], t.c[1], -t.c[0]], n: [t.n[2], t.n[1], -t.n[0]] }));
   if (p.inc) q.inc = p.inc.map(r => ({ eje: r.eje === 'x' ? 'z' : 'x', ang: r.eje === 'x' ? -r.ang : r.ang, piv: [r.piv[2], r.piv[1], -r.piv[0]] }));
+  if (p.mec) q.mec = girarMec(p.mec, v => [v[2], v[1], -v[0]]);
   return q;
 }
 function tirador(tipo, mat, cx, cy, zf, vertical, largo, abre) { // tirador centrado en (cx, cy) sobre la cara z = zf
@@ -388,7 +390,7 @@ comp('puertas', {
 comp('cajones', {
   n: 'Cajones', cat: 'mueble', ico: '☷', desc: 'Cajones apilados en el hueco: frente, dos laterales, delantera, trasera y fondo, sobre guías laterales. «Reparto»: proporciones de los frentes, de abajo arriba.',
   ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
-    { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
+    { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }, { k: 'curva', n: 'Frente curvo (flecha)', t: 'num', def: 0, opc: true }],
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)'], ['dentro', 'Dentro, detrás de puertas']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
@@ -414,13 +416,14 @@ comp('cajones', {
         let hc = clamp(sy1 - sy0 - 40, 40, 250); if (by + fg + hc > sy1 - 6) hc = sy1 - 6 - by - fg;
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');
         const nm = n > 1 ? ' ' + (k + 1) : '', z0 = zcaja - L;
-        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, { canto: tf.canto, cantoTodos: tf.todos, abre }));
+        const cv = clamp(+(I.curva && I.curva[0]) || 0, 0, (m.x1 - m.x0) / 4);
+        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, Object.assign({ canto: tf.canto, cantoTodos: tf.todos, abre }, cv ? { curva: cv } : {})));
         piezas.push(pieza('Fondo de cajón' + nm, 'fondocajon', bx0, by, z0, bx1 - bx0, fg, L, tcj.mat, { canto: '0', abre }));
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx0, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
-        if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
+        if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf + cv, false, Math.min(160, m.x1 - m.x0 - 80), abre));
         abre.herr = [{ nombre: V.guia === '5' ? 'Guía oculta de cajón (par)' : 'Guía lateral de cajón (par)', n: 1, medidas: L + ' mm' }];
       }
       return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones
@@ -716,7 +719,8 @@ function piezaPlana(p, final) { // final: medidas terminadas (sin descontar el c
   // la cara con más taladros, arriba (es la que se mecaniza): si hace falta, se da la vuelta a la pieza (gira sobre su largo)
   const nA = tal.filter(h => h.cara === 'A').length, nB = tal.filter(h => h.cara === 'B').length, volteada = nB > nA;
   if (volteada) tal.forEach(h => { h.v = C.ancho - h.v; if (h.cara === 'A') h.cara = 'B'; else if (h.cara === 'B') h.cara = 'A'; else h.dv = -h.dv; });
-  return { largo: C.largo, ancho: C.ancho, grueso: C.grueso, taladros: tal, cantos: C.cantos, volteada };
+  const pf = perfilPieza(p), forma = pf ? perfilPlano(pf, du0, dv0, C.ancho, volteada) : null;
+  return { largo: C.largo, ancho: C.ancho, grueso: C.grueso, taladros: tal, cantos: C.cantos, volteada, forma };
 }
 const nCapa = v => String(redondo(v, 1)); // con punto decimal: los nombres de capa no admiten comas en algunos CAM
 const capaTaladro = h => h.cara === 'canto' ? `CANTO_D${nCapa(h.d)}_P${nCapa(h.prof)}` : h.pasante ? `TALADRO_D${nCapa(h.d)}_PASANTE` : `TALADRO_D${nCapa(h.d)}_P${nCapa(h.prof)}${h.cara === 'B' ? '_CARA_B' : ''}`;
@@ -851,6 +855,259 @@ comp('correderas', {
       }
       return { piezas, huecos: [hueco(h.x, h.y, h.z, h.w, h.h, h.d - PF, h.cubre)] }; // detrás: todo el alto (las divisiones van de suelo a techo), menos fondo
     });
+  },
+});
+
+/* ===== 02e_forma.js ===== */
+/* ===================== PIEZAS CON FORMA: esquinas redondeadas, recortes, contornos de DXF y frentes curvos =====================
+   p.mec: lista de mecanizados en coordenadas del mundo (se mueven y giran con la pieza, como los taladros):
+     { t: 'radio', c: [x,y,z], r }               esquina redondeada (c: la esquina)
+     { t: 'circ', c, d }                         agujero pasante redondo (pasacables)
+     { t: 'caja', a: [x0,y0,z0], b: [x1,y1,z1], r }  volumen que se quita: si atraviesa la pieza es un agujero o, si toca un borde,
+                                                  una muesca (uñero); si no la atraviesa, un cajeado (rebaje) de esa profundidad
+     { t: 'contorno', pts: [[x,y,z]…] }          contorno exterior (de un DXF)
+   perfilPieza(p) lo pasa al plano de la pieza: u a lo largo, v a lo ancho (los ejes de piezaPlana), desde la esquina. */
+const sumaV = (a, b) => a.map((x, i) => x + b[i]);
+function moverMec(mec, d) {
+  return mec.map(m => { const q = Object.assign({}, m); if (m.c) q.c = sumaV(m.c, d); if (m.a) { q.a = sumaV(m.a, d); q.b = sumaV(m.b, d); } if (m.pts) q.pts = m.pts.map(v => sumaV(v, d)); return q; });
+}
+function girarMec(mec, g) {
+  return mec.map(m => {
+    const q = Object.assign({}, m); if (m.c) q.c = g(m.c); if (m.pts) q.pts = m.pts.map(g);
+    if (m.a) { const A = g(m.a), B = g(m.b); q.a = A.map((v, i) => Math.min(v, B[i])); q.b = A.map((v, i) => Math.max(v, B[i])); }
+    return q;
+  });
+}
+const areaPoligono = P => P.reduce((s, a, i) => { const b = P[(i + 1) % P.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+// redondea el vértice P (entre a y b) con radio r: puntos del arco
+function filete(a, P, b, r) {
+  if (!(r > .3)) return [P];
+  const n = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+  const d1 = n([a[0] - P[0], a[1] - P[1]]), d2 = n([b[0] - P[0], b[1] - P[1]]), ang = Math.acos(clamp(d1[0] * d2[0] + d1[1] * d2[1], -1, 1));
+  if (ang < 1e-3 || ang > Math.PI - 1e-3) return [P];
+  const t = Math.min(r / Math.tan(ang / 2), Math.hypot(a[0] - P[0], a[1] - P[1]) * .999, Math.hypot(b[0] - P[0], b[1] - P[1]) * .999), rr = t * Math.tan(ang / 2);
+  const bis = n([d1[0] + d2[0], d1[1] + d2[1]]), dc = rr / Math.sin(ang / 2), C = [P[0] + bis[0] * dc, P[1] + bis[1] * dc];
+  const p1 = [P[0] + d1[0] * t, P[1] + d1[1] * t], p2 = [P[0] + d2[0] * t, P[1] + d2[1] * t];
+  let a1 = Math.atan2(p1[1] - C[1], p1[0] - C[0]), a2 = Math.atan2(p2[1] - C[1], p2[0] - C[0]), da = a2 - a1;
+  while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  const N = clamp(Math.ceil(rr * Math.abs(da) / 3), 3, 24), out = [];
+  for (let i = 0; i <= N; i++) { const t2 = a1 + da * i / N; out.push([C[0] + rr * Math.cos(t2), C[1] + rr * Math.sin(t2)]); }
+  return out;
+}
+// polígono con radio en algunos vértices: [[u, v, r]…] → puntos
+function redondearPoligono(V) {
+  const out = [];
+  V.forEach((P, i) => out.push(...filete(V[(i + V.length - 1) % V.length], P, V[(i + 1) % V.length], P[2] || 0)));
+  return out.map(p => [p[0], p[1]]);
+}
+const rectRedondo = (u0, v0, u1, v1, r) => redondearPoligono([[u0, v0, r], [u1, v0, r], [u1, v1, r], [u0, v1, r]]);
+// contorno de la pieza: rectángulo L × A con esquinas redondeadas y muescas en los bordes (en sentido antihorario)
+function contornoRedondeado(L, A, radios, muescas) {
+  const V = [], en = b => muescas.filter(m => m.borde === b);
+  V.push([0, 0, radios[0]]);
+  for (const m of en(0).sort((a, b) => a.u0 - b.u0)) V.push([m.u0, 0, 0], [m.u0, m.v1, m.r], [m.u1, m.v1, m.r], [m.u1, 0, 0]);
+  V.push([L, 0, radios[1]]);
+  for (const m of en(1).sort((a, b) => a.v0 - b.v0)) V.push([L, m.v0, 0], [m.u0, m.v0, m.r], [m.u0, m.v1, m.r], [L, m.v1, 0]);
+  V.push([L, A, radios[2]]);
+  for (const m of en(2).sort((a, b) => b.u1 - a.u1)) V.push([m.u1, A, 0], [m.u1, m.v0, m.r], [m.u0, m.v0, m.r], [m.u0, A, 0]);
+  V.push([0, A, radios[3]]);
+  for (const m of en(3).sort((a, b) => b.v1 - a.v1)) V.push([0, m.v1, 0], [m.u1, m.v1, m.r], [m.u1, m.v0, m.r], [0, m.v0, 0]);
+  return redondearPoligono(V);
+}
+function perfilPieza(p) {
+  if (!p.mec || !p.mec.length || p.forma === 'cil' || (p.inc && p.inc.length)) return null;
+  const E = ejesPieza(p), mn = min3(p), T3 = tam3(p), L = T3[E.l], A = T3[E.a], T = T3[E.g], loc = c => [c[E.l] - mn[E.l], c[E.a] - mn[E.a]];
+  const radios = [0, 0, 0, 0], huecos = [], cajeados = [], muescas = [];
+  let contorno = null;
+  for (const m of p.mec) {
+    if (m.t === 'radio') { const [u, v] = loc(m.c), k = u < L / 2 ? (v < A / 2 ? 0 : 3) : (v < A / 2 ? 1 : 2); radios[k] = clamp(m.r, 0, Math.min(L, A) / 2 - .5); }
+    else if (m.t === 'circ') { const [u, v] = loc(m.c), r = m.d / 2, n = 32; if (u - r > 0 && u + r < L && v - r > 0 && v + r < A) huecos.push([...Array(n)].map((_, i) => [u + r * Math.cos(-i / n * 2 * Math.PI), v + r * Math.sin(-i / n * 2 * Math.PI)])); }
+    else if (m.t === 'caja') {
+      const u0 = clamp(m.a[E.l] - mn[E.l], 0, L), u1 = clamp(m.b[E.l] - mn[E.l], 0, L), v0 = clamp(m.a[E.a] - mn[E.a], 0, A), v1 = clamp(m.b[E.a] - mn[E.a], 0, A);
+      const g0 = Math.max(m.a[E.g], mn[E.g]), g1 = Math.min(m.b[E.g], mn[E.g] + T);
+      if (u1 - u0 < .5 || v1 - v0 < .5 || g1 - g0 < .1) continue;
+      const pasa = g1 - g0 >= T - .01, borde = v0 < .01 ? 0 : u1 > L - .01 ? 1 : v1 > A - .01 ? 2 : u0 < .01 ? 3 : -1;
+      const r = clamp(m.r || 0, 0, Math.min(u1 - u0, v1 - v0) / 2 - .01);
+      if (pasa && borde >= 0) muescas.push({ u0, u1, v0, v1, r, borde });
+      else if (pasa) huecos.push(rectRedondo(u0, v0, u1, v1, r).reverse());
+      else cajeados.push({ pts: rectRedondo(u0, v0, u1, v1, r), prof: redondo(g1 - g0, 1), cara: g1 >= mn[E.g] + T - .01 ? 'A' : 'B', u0, v0, u1, v1, abierto: borde >= 0 });
+    } else if (m.t === 'contorno' && m.pts.length > 2) contorno = m.pts.map(loc);
+  }
+  let ext = contorno || contornoRedondeado(L, A, radios, muescas);
+  if (areaPoligono(ext) < 0) ext = ext.slice().reverse();
+  return { L, A, T, ext, huecos, cajeados };
+}
+// en la pieza plana (medida de corte, quizá volteada): todo desplazado y, si se voltea, con v al revés
+function perfilPlano(f, du0, dv0, ancho, volteada) {
+  const m = ([u, v]) => [u - du0, volteada ? ancho - (v - dv0) : v - dv0], orden = P => volteada ? P.map(m).reverse() : P.map(m);
+  return { ext: orden(f.ext), huecos: f.huecos.map(orden), cajeados: f.cajeados.map(c => ({ prof: c.prof, cara: volteada ? (c.cara === 'A' ? 'B' : 'A') : c.cara, pts: orden(c.pts) })) };
+}
+// 3D: el contorno extruido al grueso, en los ejes de la pieza
+function ejesBase(p) {
+  const E = ejesPieza(p), e = i => { const v = [0, 0, 0]; v[i] = 1; return new T.Vector3(...v); };
+  const m = new T.Matrix4().makeBasis(e(E.l), e(E.a), e(E.g));
+  if (m.determinant() < 0) m.makeBasis(e(E.l), e(E.a), e(E.g).negate());
+  return m;
+}
+function geometriaPerfil(p, f) {
+  const V2 = ([u, v]) => new T.Vector2(u - f.L / 2, v - f.A / 2), sh = new T.Shape(f.ext.map(V2));
+  for (const h of f.huecos) sh.holes.push(new T.Path(h.map(V2)));
+  const g = new T.ExtrudeGeometry(sh, { depth: f.T, bevelEnabled: false, curveSegments: 1 });
+  g.translate(0, 0, -f.T / 2); g.applyMatrix4(ejesBase(p)); g.clearGroups();
+  return g;
+}
+// cajeados: una mancha oscura en la cara (como los taladros), hija de la malla de la pieza
+function mallasCajeados(p, f) {
+  const out = [], m = ejesBase(p), E = ejesPieza(p), signo = m.elements[8 + E.g] > 0 ? 1 : -1; // hacia dónde va la z local en el eje del grueso
+  for (const c of f.cajeados) {
+    const sh = new T.Shape(c.pts.map(([u, v]) => new T.Vector2(u - f.L / 2, v - f.A / 2))), g = new T.ShapeGeometry(sh);
+    const zl = (c.cara === 'A' ? 1 : -1) * signo * (f.T / 2 + .3);
+    g.translate(0, 0, zl); g.applyMatrix4(m);
+    const ms = new T.Mesh(g, matTaladro('cajeado')); ms.userData.cajeado = c; out.push(ms);
+  }
+  return out;
+}
+// frente curvo: la caja doblada en arco a lo ancho (flecha hacia delante)
+function geometriaCurva(p) {
+  const n = 32, g = new T.BoxGeometry(p.w, p.h, p.d, n, 1, 1), pos = g.attributes.position, f = p.curva;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (p.w / 2); pos.setZ(i, pos.getZ(i) + f * (1 - x * x)); }
+  g.computeVertexNormals(); return g;
+}
+
+/* ---------- leer un contorno de un DXF (polilíneas, líneas y arcos; los círculos de dentro son agujeros) ---------- */
+function leerContornoDXF(txt) {
+  const L = txt.split(/\r?\n/).map(s => s.trim()), pares = [];
+  for (let i = 0; i + 1 < L.length; i += 2) pares.push([+L[i], L[i + 1]]);
+  const ents = []; let e = null, enEnt = false;
+  for (const [c, v] of pares) {
+    if (c === 2 && v === 'ENTITIES') enEnt = true;
+    if (!enEnt) continue;
+    if (c === 0) { if (e) ents.push(e); e = { tipo: v, v: [], d: {} }; if (v === 'ENDSEC') { enEnt = false; e = null; } continue; }
+    if (!e) continue;
+    if (c === 10) e.v.push({ x: +v, y: 0, b: 0 }); else if (c === 20 && e.v.length) e.v[e.v.length - 1].y = +v; else if (c === 42 && e.v.length) e.v[e.v.length - 1].b = +v;
+    else if (c === 70) e.d.f = +v; else e.d[c] = +v;
+    if (c === 11) e.d.x2 = +v; if (c === 21) e.d.y2 = +v;
+  }
+  if (e) ents.push(e);
+  // POLYLINE: los vértices vienen en entidades VERTEX hasta SEQEND
+  const polis = [], segs = [], circ = [];
+  for (let i = 0; i < ents.length; i++) {
+    const x = ents[i];
+    if (x.tipo === 'POLYLINE') { const vs = []; let f = x.d.f || 0; for (i++; i < ents.length && ents[i].tipo !== 'SEQEND'; i++) if (ents[i].tipo === 'VERTEX') vs.push(ents[i].v[0] || null); polis.push({ vs: vs.filter(Boolean), cerrada: f & 1 }); }
+    else if (x.tipo === 'LWPOLYLINE') polis.push({ vs: x.v, cerrada: (x.d.f || 0) & 1 });
+    else if (x.tipo === 'LINE') segs.push([[x.v[0].x, x.v[0].y], [x.d.x2, x.d.y2]]);
+    else if (x.tipo === 'ARC') { const c = x.v[0], r = x.d[40], a0 = x.d[50] * Math.PI / 180; let a1 = x.d[51] * Math.PI / 180; if (a1 <= a0) a1 += 2 * Math.PI; const N = clamp(Math.ceil((a1 - a0) * r / 3), 4, 64), P = []; for (let k = 0; k <= N; k++) { const a = a0 + (a1 - a0) * k / N; P.push([c.x + r * Math.cos(a), c.y + r * Math.sin(a)]); } for (let k = 0; k < N; k++) segs.push([P[k], P[k + 1]]); }
+    else if (x.tipo === 'CIRCLE') circ.push({ x: x.v[0].x, y: x.v[0].y, r: x.d[40] });
+  }
+  // polilíneas con curvatura (bulge) → puntos
+  const conBulge = (vs, cerrada) => { const out = []; const n = vs.length; for (let k = 0; k < n; k++) { const a = vs[k], b = vs[(k + 1) % n]; out.push([a.x, a.y]); if ((k < n - 1 || cerrada) && a.b) { const th = 4 * Math.atan(a.b), ch = Math.hypot(b.x - a.x, b.y - a.y), r = ch / (2 * Math.sin(th / 2)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, h = r * Math.cos(th / 2), nx = -(b.y - a.y) / ch, ny = (b.x - a.x) / ch, cx = mx + nx * h, cy = my + ny * h, a0 = Math.atan2(a.y - cy, a.x - cx), N = clamp(Math.ceil(Math.abs(th) * Math.abs(r) / 3), 3, 64); for (let j = 1; j < N; j++) { const t = a0 + th * j / N; out.push([cx + Math.abs(r) * Math.cos(t), cy + Math.abs(r) * Math.sin(t)]); } } } return out; };
+  const cerradas = polis.filter(p => p.cerrada && p.vs.length > 2).map(p => conBulge(p.vs, true));
+  // líneas y arcos sueltos: se encadenan por sus extremos
+  if (segs.length) {
+    const cerca = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05, quedan = segs.slice();
+    while (quedan.length) {
+      const cad = quedan.shift().slice();
+      for (let k = 0; k < quedan.length; k++) {
+        const s = quedan[k], fin = cad[cad.length - 1];
+        if (cerca(s[0], fin)) { cad.push(s[1]); quedan.splice(k, 1); k = -1; } else if (cerca(s[1], fin)) { cad.push(s[0]); quedan.splice(k, 1); k = -1; }
+        if (cad.length > 2 && cerca(cad[0], cad[cad.length - 1])) break;
+      }
+      if (cad.length > 3 && cerca(cad[0], cad[cad.length - 1])) cerradas.push(cad.slice(0, -1));
+    }
+  }
+  if (!cerradas.length) throw new Error('El DXF no tiene ningún contorno cerrado (polilínea cerrada o líneas y arcos que se cierran)');
+  const caja = P => { const xs = P.map(p => p[0]), ys = P.map(p => p[1]); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
+  const ext = cerradas.sort((a, b) => Math.abs(areaPoligono(b)) - Math.abs(areaPoligono(a)))[0], b = caja(ext), W = b.x1 - b.x0, H = b.y1 - b.y0;
+  if (W < 1e-6 || H < 1e-6) throw new Error('El contorno no tiene superficie');
+  const nz = ([x, y]) => [redondo((x - b.x0) / W, 5), redondo((y - b.y0) / H, 5)];
+  const dentro = c => c.x - c.r > b.x0 && c.x + c.r < b.x1 && c.y - c.r > b.y0 && c.y + c.r < b.y1;
+  return { pts: ext.map(nz), circ: circ.filter(dentro).map(c => ({ x: redondo((c.x - b.x0) / W, 5), y: redondo((c.y - b.y0) / H, 5), d: redondo(2 * c.r, 2) })), ancho: redondo(W, 1), alto: redondo(H, 1) };
+}
+
+/* ---------- nodos ---------- */
+// qué piezas toca un nodo de forma: las que contienen el texto en el nombre (vacío: todas las de tablero)
+const piezaConForma = p => p.forma !== 'cil' && !(p.inc && p.inc.length) && !esHerraje(p) && p.rol !== 'pata';
+const filtraNombre = (p, f) => !String(f || '').trim() || String(f).split(',').map(s => s.trim().toLowerCase()).filter(Boolean).some(s => p.nombre.toLowerCase().includes(s));
+const AXIS = { izquierda: [0, -1], derecha: [0, 1], abajo: [1, -1], arriba: [1, 1], atras: [2, -1], delante: [2, 1] };
+const OPC_BORDE = [['atras', 'Atrás'], ['delante', 'Delante'], ['arriba', 'Arriba'], ['abajo', 'Abajo'], ['izquierda', 'Izquierda'], ['derecha', 'Derecha']];
+const conMec = (p, m) => Object.assign({}, p, { mec: (p.mec || []).concat(m) });
+
+comp('redondear', {
+  n: 'Esquinas redondeadas', cat: 'transf', ico: '◜', desc: 'Redondea las esquinas de las piezas (a la vista, en el DXF, en el G-code y en el STEP). «Piezas»: solo las que llevan ese texto en el nombre (varias, con comas); vacío = todas las de tablero.',
+  ent: [{ k: 'piezas', n: 'Piezas', t: 'piezas', multi: true, lista: true }, { k: 'r', n: 'Radio', t: 'num', def: 50 }],
+  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  aj: [{ k: 'nombre', n: 'Piezas', tipo: 'txt', def: '' }, { k: 'esq', n: 'Esquinas', tipo: 'sel', def: 'todas', ops: [['todas', 'Todas'], ['delante', 'Las de delante'], ['atras', 'Las de atrás'], ['arriba', 'Las de arriba'], ['abajo', 'Las de abajo'], ['izquierda', 'Las de la izquierda'], ['derecha', 'Las de la derecha']] }],
+  calc(I, V, ctx) {
+    const r = Math.max(0, I.r[0]); let n = 0;
+    const piezas = I.piezas.map(p => {
+      if (!piezaConForma(p) || !filtraNombre(p, V.nombre) || !r) return p;
+      const E = ejesPieza(p), mn = min3(p), mx = max3(p), M = [];
+      for (const [su, sv] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+        const c = mn.slice(); c[E.l] = su ? mx[E.l] : mn[E.l]; c[E.a] = sv ? mx[E.a] : mn[E.a];
+        if (V.esq !== 'todas') { const [k, s] = AXIS[V.esq]; if (k === E.g || c[k] !== (s > 0 ? mx[k] : mn[k])) continue; }
+        M.push({ t: 'radio', c, r });
+      }
+      if (M.length) n++;
+      return M.length ? conMec(p, M) : p;
+    });
+    if (!n && I.piezas.length) ctx.aviso('Ninguna pieza tiene esas esquinas' + (V.nombre ? ' (o ninguna se llama «' + V.nombre + '»)' : ''));
+    return { piezas };
+  },
+});
+
+comp('recorte', {
+  n: 'Recorte', cat: 'transf', ico: '◌', desc: 'Pasacables (agujero redondo), uñero (muesca en el borde para tirar con el dedo) o rebaje (cajeado rectangular, pasante si la profundidad es 0). Se mide desde el borde elegido y se centra a lo largo, más el desplazamiento.',
+  ent: [{ k: 'piezas', n: 'Piezas', t: 'piezas', multi: true, lista: true }, { k: 'w', n: 'Ancho o Ø', t: 'num', def: 60 }, { k: 'h', n: 'Alto (hacia dentro)', t: 'num', def: 25 },
+    { k: 'dist', n: 'Desde el borde', t: 'num', def: 50 }, { k: 'off', n: 'Desplazamiento', t: 'num', def: 0 }, { k: 'prof', n: 'Profundidad', t: 'num', def: 0 }],
+  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  aj: [{ k: 'tipo', n: 'Recorte', tipo: 'sel', def: 'pasacables', ops: [['pasacables', 'Pasacables (agujero redondo)'], ['unero', 'Uñero (muesca en el borde)'], ['rebaje', 'Rebaje o ventana rectangular']] },
+    { k: 'nombre', n: 'Piezas', tipo: 'txt', def: '' }, { k: 'borde', n: 'Borde', tipo: 'sel', def: 'atras', ops: OPC_BORDE },
+    { k: 'cara', n: 'Cara del rebaje', tipo: 'sel', def: 'max', ops: [['max', 'Delante, arriba o derecha'], ['min', 'Detrás, abajo o izquierda']] }],
+  calc(I, V, ctx) {
+    let n = 0, malBorde = 0;
+    const piezas = I.piezas.map(p => {
+      if (!piezaConForma(p) || !filtraNombre(p, V.nombre)) return p;
+      return cadaUno([I.w, I.h, I.dist, I.off, I.prof], (w, h, dist, off, prof) => [w, h, dist, off, prof]).reduce((q, [w, h, dist, off, prof]) => {
+        const E = ejesPieza(q), mn = min3(q), mx = max3(q), [k, s] = AXIS[V.borde];
+        if (k === E.g) { malBorde++; return q; }
+        const k2 = k === E.l ? E.a : E.l, borde = s > 0 ? mx[k] : mn[k], medio = (mn[k2] + mx[k2]) / 2 + off, dentro = x => borde - s * x;
+        const a = mn.slice(), b = mx.slice(); n++;
+        if (V.tipo === 'pasacables') { const c = mn.slice(); c[k] = dentro(dist); c[k2] = medio; c[E.g] = (mn[E.g] + mx[E.g]) / 2; return conMec(q, [{ t: 'circ', c, d: w }]); }
+        a[k2] = medio - w / 2; b[k2] = medio + w / 2;
+        const d0 = V.tipo === 'unero' ? -1 : dist, d1 = V.tipo === 'unero' ? h : dist + h;
+        a[k] = Math.min(dentro(d0), dentro(d1)); b[k] = Math.max(dentro(d0), dentro(d1));
+        if (V.tipo === 'rebaje' && prof > 0) { if (V.cara === 'max') a[E.g] = mx[E.g] - prof; else b[E.g] = mn[E.g] + prof; }
+        else { a[E.g] -= 1; b[E.g] += 1; }
+        return conMec(q, [{ t: 'caja', a, b, r: V.tipo === 'unero' ? Math.min(h, w / 2) * .6 : Math.min(8, w / 2, h / 2) }]);
+      }, p);
+    });
+    if (malBorde) ctx.aviso('El borde elegido no está en el plano de ' + malBorde + ' pieza(s): elige otro (por ejemplo, en una puerta: arriba o abajo)');
+    if (!n && I.piezas.length && !malBorde) ctx.aviso('No se ha recortado ninguna pieza' + (V.nombre ? ' (¿se llama «' + V.nombre + '»?)' : ''));
+    return { piezas };
+  },
+});
+
+comp('contorno', {
+  n: 'Contorno DXF', cat: 'transf', ico: '⬠', desc: 'Da a las piezas la forma de un contorno dibujado en CAD (polilínea cerrada, o líneas y arcos que se cierran; los círculos de dentro son agujeros). El dibujo se estira al largo y al ancho de cada pieza: dibújalo de frente, como se ve la pieza.',
+  ent: [{ k: 'piezas', n: 'Piezas', t: 'piezas', multi: true, lista: true }],
+  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  aj: [{ k: 'dxf', n: 'Dibujo', tipo: 'dxf', def: '' }, { k: 'nombre', n: 'Piezas', tipo: 'txt', def: '' },
+    { k: 'giro', n: 'Colocación', tipo: 'sel', def: '0', ops: [['0', 'Tal cual'], ['h', 'Volteado (espejo)'], ['v', 'Boca abajo'], ['90', 'Girado 90°']] }],
+  calc(I, V, ctx) {
+    if (!V.dxf) { ctx.aviso('Carga un DXF con el botón «📂 DXF»'); return { piezas: I.piezas }; }
+    let D; try { D = JSON.parse(V.dxf); } catch (e) { ctx.error('El dibujo guardado está dañado: vuelve a cargar el DXF'); return { piezas: I.piezas }; }
+    let n = 0;
+    const piezas = I.piezas.map(p => {
+      if (!piezaConForma(p) || !filtraNombre(p, V.nombre)) return p;
+      // ejes del dibujo: x del DXF → el eje horizontal de la pieza vista de frente (x, o z si es un costado); y → el otro
+      const E = ejesPieza(p), mn = min3(p), mx = max3(p), ejes = [E.l, E.a].sort((a, b) => a - b), kx = ejes[0] === 1 ? ejes[1] : ejes[0], ky = ejes.find(k => k !== kx);
+      const pos = (x, y) => { if (V.giro === 'h') x = 1 - x; else if (V.giro === 'v') y = 1 - y; else if (V.giro === '90') [x, y] = [y, 1 - x]; const c = mn.slice(); c[kx] = mn[kx] + x * (mx[kx] - mn[kx]); c[ky] = mn[ky] + y * (mx[ky] - mn[ky]); return c; };
+      const M = [{ t: 'contorno', pts: D.pts.map(([x, y]) => pos(x, y)) }];
+      for (const c of D.circ || []) { const cc = pos(c.x, c.y); cc[E.g] = (mn[E.g] + mx[E.g]) / 2; M.push({ t: 'circ', c: cc, d: c.d }); }
+      n++; return conMec(p, M);
+    });
+    if (!n && I.piezas.length) ctx.aviso('No hay ninguna pieza que se llame «' + V.nombre + '»');
+    return { piezas };
   },
 });
 
@@ -1065,6 +1322,7 @@ function elementoNodo(n) {
       for (const a of ajs) {
         const v = n.v[a.k] ?? a.def;
         if (a.tipo === 'sel') h += `<label><span>${esc(a.n)}</span><select data-aj="${a.k}">${opcionesDe(a).map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+        else if (a.tipo === 'dxf') { let inf = 'sin dibujo'; try { if (v) { const D = JSON.parse(v); inf = (D.archivo || 'DXF') + ' · ' + fmt(D.ancho) + '×' + fmt(D.alto) + (D.circ && D.circ.length ? ' · ' + D.circ.length + ' agujeros' : ''); } } catch (e) { } h += `<label><span>${esc(a.n)}</span><button data-dxf="${a.k}" title="Abrir un DXF con el contorno">📂 DXF</button></label><div class="suave infoDxf">${esc(inf)}</div>`; }
         else if (a.tipo === 'txt') h += `<label><span>${esc(a.n)}</span><input data-aj="${a.k}" type="text" spellcheck="false" value="${esc(v)}"></label>`;
       }
       h += '</div>';
@@ -1083,6 +1341,11 @@ function elementoNodo(n) {
     inp.addEventListener('change', () => guardarDeshacer());
     inp.addEventListener('keydown', ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const x = parseFloat(inp.value.replace(',', '.')); if (isFinite(x) && !defDe(n).ent.find(p => p.k === inp.dataset.k).lista) { ev.preventDefault(); const d = (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1); inp.value = fmt(x + d).replace(',', '.'); n.v[inp.dataset.k] = inp.value; cambioValores(); guardarDeshacer(); } } });
   });
+  e.querySelectorAll('[data-dxf]').forEach(bt => bt.addEventListener('click', ev => {
+    ev.stopPropagation(); const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.dxf';
+    fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { const D = leerContornoDXF(await f.text()); D.archivo = f.name; n.v[bt.dataset.dxf] = JSON.stringify(D); guardarDeshacer(); todoCambiado(); aviso('Contorno de ' + D.pts.length + ' puntos (' + fmt(D.ancho) + ' × ' + fmt(D.alto) + ')'); } catch (er) { aviso('No se ha podido leer el DXF: ' + er.message, 5000); } };
+    fi.click();
+  }));
   e.querySelectorAll('[data-aj]').forEach(c => {
     c.addEventListener(c.tagName === 'SELECT' ? 'change' : 'input', () => { n.v[c.dataset.aj] = c.value; cambioValores(); if (c.tagName === 'SELECT') guardarDeshacer(); });
     if (c.tagName !== 'SELECT') c.addEventListener('change', () => guardarDeshacer());
@@ -1716,7 +1979,12 @@ function geometriaPieza(p) {
     if (p.eje === 'x') g.rotateZ(Math.PI / 2); else if (p.eje === 'z') g.rotateX(Math.PI / 2);
     return g;
   }
-  const g = new T.BoxGeometry(p.w, p.h, p.d), pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+  const pf = perfilPieza(p), g = pf ? geometriaPerfil(p, pf) : p.curva ? geometriaCurva(p) : new T.BoxGeometry(p.w, p.h, p.d);
+  uvMadera(g, p);
+  return g;
+}
+function uvMadera(g, p) {
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
   // coordenadas de textura en mm (1 unidad = 1 m de madera), con la veta a lo largo de la medida mayor; desplazamiento al azar por pieza
   const dims = [p.w, p.h, p.d], veta = dims.indexOf(Math.max(...dims)), du = hashTxt(p.id || p.nombre) * 3, dv = hashTxt((p.id || '') + 'v') * 3;
   for (let i = 0; i < pos.count; i++) {
@@ -1746,6 +2014,7 @@ function construir3D() {
     else malla.position.set(cx, cy, cz);
     if (p.inc && p.inc.length) { malla.matrixAutoUpdate = false; malla.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
     cont.add(malla);
+    { const pf = perfilPieza(p); if (pf && pf.cajeados.length) mallasCajeados(p, pf).forEach(m => malla.add(m)); }
     if (verTaladros && p.taladros && p.taladros.length) { // taladros: discos oscuros sobre la cara
       const base = p.abre && p.abre.t === 'g' ? p.abre.p : [0, 0, 0];
       for (const h of p.taladros) {
@@ -2235,12 +2504,18 @@ function dibujarPieza(ents, f, cx, cy, W, H) {
   const p = f.piezas[0], pp = piezaPlana(p), L = pp.largo, A = pp.ancho;
   const Tx = (s, x, y, h, al = 'i', rot = 0, capa = 'TEXTO') => ents.push({ t: 'T', p: [x, y], s, h, al, rot, capa });
   Tx(f.num + '. ' + f.nombre, cx + 3, cy + H - 6, 3.2);
-  Tx(`${f.n} ud. · ${f.mat} ${fmt(f.grueso)} mm · final ${fmt(f.largo)} × ${fmt(f.ancho)} · cantos ${txtCantos(f.cantos)}${pp.volteada ? ' · taladros vistos por la otra cara' : ''}`, cx + 3, cy + H - 11, 2.2);
+  Tx(`${f.n} ud. · ${f.mat} ${fmt(f.grueso)} mm · final ${fmt(f.largo)} × ${fmt(f.ancho)} · cantos ${txtCantos(f.cantos)}${pp.volteada ? ' · taladros vistos por la otra cara' : ''}${pp.forma ? ' · con forma (ver DXF)' : ''}${p.curva ? ' · curvada: flecha ' + fmt(p.curva) + ' mm (en molde)' : ''}`, cx + 3, cy + H - 11, 2.2);
   // escala de la pieza en la celda (deja sitio a las cotas)
   const zw = W - 34, zh = H - 34, k = Math.min(zw / L, zh / A), ox = cx + 22 + (zw - L * k) / 2, oy = cy + 14 + (zh - A * k) / 2;
   const P = (u, v) => [ox + u * k, oy + v * k];
-  const rect = [P(0, 0), P(L, 0), P(L, A), P(0, A)];
-  rect.forEach((a, i) => ents.push({ t: 'L', a, b: rect[(i + 1) % 4], capa: 'CONTORNO' }));
+  const rect = pp.forma ? pp.forma.ext.map(([u, v]) => P(u, v)) : [P(0, 0), P(L, 0), P(L, A), P(0, A)];
+  const linea = (Q, capa) => Q.forEach((a, i) => ents.push({ t: 'L', a, b: Q[(i + 1) % Q.length], capa }));
+  if (pp.forma) {
+    if (pp.forma.ext.length > 4 || pp.forma.huecos.length) linea([P(0, 0), P(L, 0), P(L, A), P(0, A)], 'EJES'); // el rectángulo de corte, fino
+    pp.forma.huecos.forEach(h => linea(h.map(([u, v]) => P(u, v)), 'CONTORNO'));
+    pp.forma.cajeados.forEach(c => { linea(c.pts.map(([u, v]) => P(u, v)), c.cara === 'A' ? 'CONTORNO' : 'OCULTAS'); const m = c.pts.reduce((s, q) => [s[0] + q[0] / c.pts.length, s[1] + q[1] / c.pts.length], [0, 0]); Tx('rebaje ' + fmt(c.prof), ...P(m[0], m[1]), 1.8, 'c'); });
+  }
+  linea(rect, 'CONTORNO');
   // cantos chapados: raya gruesa por fuera del lado
   const E = ejesPieza(p), t = .9;
   for (const [kk, s] of pp.cantos.caras) {
@@ -2318,7 +2593,7 @@ function despiece(piezas) {
       const k = p.nombre + '|' + p.mat + '|' + M.txt; const h = herrajes.get(k) || { nombre: p.nombre, mat: m.n, medidas: M.txt, n: 0 }; h.n++; herrajes.set(k, h); continue;
     }
     const C = medidasCorte(p), nt = (p.taladros || []).length;
-    const k = [p.mat, redondo(M.largo), redondo(M.ancho), redondo(M.grueso), p.forma || 'caja', C.cantos.L, C.cantos.A, nt].join('|');
+    const pf = perfilPieza(p), k = [p.mat, redondo(M.largo), redondo(M.ancho), redondo(M.grueso), p.forma || 'caja', C.cantos.L, C.cantos.A, nt, pf ? JSON.stringify(pf.ext.map(q => q.map(x => Math.round(x)))) + pf.huecos.length + pf.cajeados.length : '', p.curva || ''].join('|');
     const f = tableros.get(k) || { nombres: new Map(), mat: m.n, matK: p.mat, largo: M.largo, ancho: M.ancho, grueso: M.grueso, canto: p.canto, cil: p.forma === 'cil',
       corteL: C.largo, corteA: C.ancho, cantos: C.cantos, taladros: nt, madera: m.tipo === 'madera', piezas: [], n: 0 };
     f.n++; f.piezas.push(p); f.nombres.set(p.nombre.replace(/ \d+$/, ''), 1); tableros.set(k, f);
@@ -2510,6 +2785,11 @@ function dialogoGcode() {
     descargar(nombreArchivo() + '_gcode.zip', zip(arch)); aviso(arch.length + ' programa' + (arch.length > 1 ? 's' : '') + ' de G-code');
   } }], '520px');
 }
+// desplaza un polígono d hacia la derecha de su recorrido (por fuera si va en sentido antihorario)
+function desplazarPoligono(P, d) {
+  const n = P.length, N = P.map((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; });
+  return P.map((a, i) => { const n1 = N[(i + n - 1) % n], n2 = N[i], m = [n1[0] + n2[0], n1[1] + n2[1]], lm = Math.hypot(m[0], m[1]); if (lm < 1e-6) return [a[0] + n2[0] * d, a[1] + n2[1] * d]; const u = [m[0] / lm, m[1] / lm], k = Math.min(d / Math.max(.3, u[0] * n2[0] + u[1] * n2[1]), 3 * d); return [a[0] + u[0] * k, a[1] + u[1] * k]; });
+}
 function programasGcode() {
   const R = optimizarCorte(MODELO), O = OPC_CORTE, g = O.gc, f = v => (Math.round(v * 1000) / 1000).toFixed(3).replace(/\.?0+$/, '') || '0', arch = [];
   const sinAcentos = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[()]/g, '').toUpperCase();
@@ -2539,9 +2819,31 @@ function programasGcode() {
     L.push(''); c(`Contornos con fresa D${fmt(g.fresa)}, pasadas de ${fmt(g.pasada)} mm hasta Z${f(zFin)}`);
     L.push('T1 M6', `S${Math.round(g.rpm)} M3`, `G0 Z${f(g.zseg)}`);
     const orden = H.piezas.slice().sort((a, b) => g.orden === 'pequenas' ? a.cw * a.ch - b.cw * b.ch : 0);
+    const pasadas = (zf, fn) => { for (let z = -Math.min(g.pasada, -zf); ; z = Math.max(zf, z - g.pasada)) { fn(z); if (z <= zf + 1e-9) break; } };
+    const recorrido = P => { L.push(`G0 X${f(P[0][0])} Y${f(P[0][1])}`, 'G0 Z2'); return z => { L.push(`G1 Z${f(z)} F${f(g.bajada)}`); P.slice(1).concat([P[0]]).forEach((p, i) => L.push(`${i ? '' : 'G1 '}X${f(p[0])} Y${f(p[1])}${i ? '' : ' F' + f(g.avance)}`)); }; };
     for (const q of orden) {
       const x0 = q.x - r, y0 = q.y - r, x1 = q.x + q.cw + r, y1 = q.y + q.ch + r;
       c(`Pieza ${q.num}: ${q.p.nombre} ${fmt(q.w)} x ${fmt(q.h)}`);
+      const fo = q.pp.forma;
+      if (fo) { // pieza con forma: primero los cajeados y agujeros de dentro, luego el contorno (desplazados el radio de la fresa)
+        const tab = P => P.map(([u, v]) => taladroEnTablero(q, { u, v }));
+        for (const cj of fo.cajeados) {
+          if (cj.cara !== 'A') { avisos.push(`pieza ${q.num} ${q.p.nombre}: rebaje en la cara de abajo`); continue; }
+          const Q = tab(cj.pts), xs = Q.map(p => p[0]), ys = Q.map(p => p[1]), a0 = Math.min(...xs) + r, a1 = Math.max(...xs) - r, b0 = Math.min(...ys) + r, b1 = Math.max(...ys) - r;
+          if (a1 < a0 || b1 < b0) { avisos.push(`pieza ${q.num}: rebaje más estrecho que la fresa`); continue; }
+          c(`Rebaje de ${fmt(cj.prof)} mm`); L.push(`G0 X${f(a0)} Y${f(b0)}`, 'G0 Z2');
+          pasadas(-cj.prof, z => { L.push(`G1 Z${f(z)} F${f(g.bajada)}`); let ida = true; for (let y = b0; ; y = Math.min(b1, y + r * 1.4)) { L.push(`G1 X${f(ida ? a0 : a1)} Y${f(y)} F${f(g.avance)}`, `X${f(ida ? a1 : a0)}`); ida = !ida; if (y >= b1) break; } L.push(`G1 X${f(a0)} Y${f(b0)}`, `X${f(a1)}`, `Y${f(b1)}`, `X${f(a0)}`, `Y${f(b0)}`); });
+          L.push(`G0 Z${f(g.zseg)}`);
+        }
+        for (const h of fo.huecos) {
+          const Q = desplazarPoligono(tab(h), r); // el hueco va en sentido horario: hacia su lado derecho = hacia dentro del hueco
+          if (Math.abs(areaPoligono(Q)) < r * r || Math.sign(areaPoligono(Q)) !== Math.sign(areaPoligono(tab(h)))) { avisos.push(`pieza ${q.num}: agujero más pequeño que la fresa`); continue; }
+          c('Agujero'); const ir = recorrido(Q.slice().reverse()); pasadas(zFin, ir); L.push(`G0 Z${f(g.zseg)}`); // antihorario: concordancia por dentro
+        }
+        const ext = desplazarPoligono(tab(fo.ext), r), ir = recorrido(ext.slice().reverse()); // contorno horario por fuera
+        pasadas(zFin, ir); L.push(`G0 Z${f(g.zseg)}`);
+        continue;
+      }
       L.push(`G0 X${f(x0)} Y${f(y0)}`, 'G0 Z2');
       for (let z = -Math.min(g.pasada, -zFin); ; z = Math.max(zFin, z - g.pasada)) {
         L.push(`G1 Z${f(z)} F${f(g.bajada)}`, `G1 X${f(x0)} Y${f(y1)} F${f(g.avance)}`, `X${f(x1)}`, `Y${f(y0)}`, `X${f(x0)}`); // sentido horario visto desde arriba: corte en concordancia por fuera
@@ -2966,7 +3268,12 @@ function exportarDXFPiezas() {
       const pp = piezaPlana(p), L = pp.largo, A = pp.ancho;
       if (x + L > ANCHO_MAX && x > 0) { x = 0; y -= filaH + sep; filaH = 0; }
       const o = [x, y - A];
-      ents.push({ t: 'P', pts: [o, [x + L, y - A], [x + L, y], [x, y]], capa }); // contorno de corte, cerrado
+      if (pp.forma) {
+        const tr = P => P.map(([u, v]) => [o[0] + u, o[1] + v]);
+        ents.push({ t: 'P', pts: tr(pp.forma.ext), capa });
+        for (const h of pp.forma.huecos) { if (!capas.CORTE_INTERIOR) capas.CORTE_INTERIOR = { lw: .3, col: '#06c', aci: 5 }; ents.push({ t: 'P', pts: tr(h), capa: 'CORTE_INTERIOR' }); }
+        for (const c of pp.forma.cajeados) { const cp = 'CAJEADO_P' + nCapa(c.prof) + (c.cara === 'B' ? '_CARA_B' : ''); if (!capas[cp]) capas[cp] = { lw: .25, col: '#a0a', aci: 6 }; ents.push({ t: 'P', pts: tr(c.pts), capa: cp }); }
+      } else ents.push({ t: 'P', pts: [o, [x + L, y - A], [x + L, y], [x, y]], capa }); // contorno de corte, cerrado
       for (const h of pp.taladros) {
         const c = [o[0] + h.u, o[1] + h.v], cp = capaTaladro(h); if (!capas[cp]) capas[cp] = { lw: .25, col: '#c00', aci: h.cara === 'canto' ? 3 : h.cara === 'B' ? 6 : 1 };
         if (h.cara === 'canto') ents.push({ t: 'L', a: c, b: [c[0] + h.du * h.prof, c[1] + h.dv * h.prof], capa: cp }, { t: 'L', a: [c[0] - h.dv * h.d / 2, c[1] - h.du * h.d / 2], b: [c[0] + h.dv * h.d / 2, c[1] + h.du * h.d / 2], capa: cp });
@@ -3098,6 +3405,18 @@ function poliedroPieza(p) {
     for (let i = 0; i < N; i++) F.push([i, (i + 1) % N, N + (i + 1) % N, N + i]);
     return { V: V.map(v => puntoPieza(p, v)), F };
   }
+  const pf = perfilPieza(p);
+  if (pf) { // prisma del contorno, con sus agujeros (caras con lazos interiores); las caras salen ya orientadas hacia fuera
+    const E = ejesPieza(p), mn = min3(p), V = [], F = [], lazos = [pf.ext].concat(pf.huecos), idx = [];
+    for (const g of [0, pf.T]) lazos.forEach((Lz, k) => { if (!idx[k]) idx[k] = []; idx[k].push(Lz.map(([u, v]) => { const w = mn.slice(); w[E.l] += u; w[E.a] += v; w[E.g] += g; V.push(w); return V.length - 1; })); });
+    const ab = k => idx[k][0], ar = k => idx[k][1], rev = a => a.slice().reverse();
+    F.push({ o: ar(0), h: idx.slice(1).map((_, k) => ar(k + 1)) }, { o: rev(ab(0)), h: idx.slice(1).map((_, k) => rev(ab(k + 1))) });
+    idx.forEach((_, k) => { const b = ab(k), t = ar(k), n = b.length; for (let i = 0; i < n; i++) F.push({ o: [b[i], b[(i + 1) % n], t[(i + 1) % n], t[i]], h: [] }); });
+    const e = i => { const v = [0, 0, 0]; v[i] = 1; return v; }, a = e(E.l), b = e(E.a), c = e(E.g);
+    const det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    if (det < 0) F.forEach(f => { f.o.reverse(); f.h.forEach(h => h.reverse()); });
+    return { V, F, orientado: true };
+  }
   return { V: esquinasPieza(p), F: [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]] };
 }
 function textoSTEP() {
@@ -3120,21 +3439,23 @@ function textoSTEP() {
   const solidos = [], cuenta = {};
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(...a), nrm = a => { const l = len(a) || 1; return a.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   for (const p of MODELO) {
-    const { V, F } = poliedroPieza(p), cen = V.reduce((a, v) => a.map((x, i) => x + v[i] / V.length), [0, 0, 0]);
+    const { V, F, orientado } = poliedroPieza(p), cen = V.reduce((a, v) => a.map((x, i) => x + v[i] / V.length), [0, 0, 0]);
     const vp = V.map(v => E(`VERTEX_POINT('',${pto(v)})`)), aristas = new Map(), caras = [];
-    for (let f of F) {
-      // normal de Newell; si apunta hacia dentro, se da la vuelta a la cara
+    for (let cara of F) {
+      let f = cara.o || cara; const huecos = cara.h || [];
+      // normal de Newell; si apunta hacia dentro, se da la vuelta a la cara (salvo si ya vienen orientadas)
       let n = [0, 0, 0]; f.forEach((a, i) => { const P = V[a], Q = V[f[(i + 1) % f.length]]; n[0] += (P[1] - Q[1]) * (P[2] + Q[2]); n[1] += (P[2] - Q[2]) * (P[0] + Q[0]); n[2] += (P[0] - Q[0]) * (P[1] + Q[1]); });
       const fc = f.reduce((a, i) => a.map((x, j) => x + V[i][j] / f.length), [0, 0, 0]);
-      if (n[0] * (fc[0] - cen[0]) + n[1] * (fc[1] - cen[1]) + n[2] * (fc[2] - cen[2]) < 0) { f = f.slice().reverse(); n = n.map(x => -x); }
+      if (!orientado && n[0] * (fc[0] - cen[0]) + n[1] * (fc[1] - cen[1]) + n[2] * (fc[2] - cen[2]) < 0) { f = f.slice().reverse(); n = n.map(x => -x); }
       n = nrm(n);
-      const oe = f.map((a, i) => {
+      const lazo = f => E(`EDGE_LOOP('',(${f.map((a, i) => {
         const b = f[(i + 1) % f.length], k = a < b ? a + '-' + b : b + '-' + a;
         if (!aristas.has(k)) { const d = sub(V[b], V[a]); aristas.set(k, { a, e: E(`EDGE_CURVE('',${vp[a]},${vp[b]},${E(`LINE('',${pto(V[a])},${E(`VECTOR('',${dir(nrm(d))},${r(len(d))})`)})`)},.T.)`) }); }
         const ar = aristas.get(k); return E(`ORIENTED_EDGE('',*,*,${ar.e},${ar.a === a ? '.T.' : '.F.'})`);
-      });
+      }).join(',')}))`);
       const ref = nrm(sub(V[f[1]], V[f[0]])), plano = E(`PLANE('',${E(`AXIS2_PLACEMENT_3D('',${pto(V[f[0]])},${dir(n)},${dir(ref)})`)})`);
-      caras.push(E(`ADVANCED_FACE('',(${E(`FACE_OUTER_BOUND('',${E(`EDGE_LOOP('',(${oe.join(',')}))`)},.T.)`)}),${plano},.T.)`));
+      const bordes = [E(`FACE_OUTER_BOUND('',${lazo(f)},.T.)`)].concat(huecos.map(h => E(`FACE_BOUND('',${lazo(h)},.T.)`)));
+      caras.push(E(`ADVANCED_FACE('',(${bordes.join(',')}),${plano},.T.)`));
     }
     const nm = p.nombre; cuenta[nm] = (cuenta[nm] || 0) + 1;
     solidos.push(E(`MANIFOLD_SOLID_BREP(${str(nm + (cuenta[nm] > 1 ? ' ' + cuenta[nm] : ''))},${E(`CLOSED_SHELL('',(${caras.join(',')}))`)})`));
@@ -3496,7 +3817,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, leerContornoDXF, perfilPieza, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

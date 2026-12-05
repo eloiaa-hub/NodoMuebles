@@ -128,7 +128,12 @@ function exportarDXFPiezas() {
       const pp = piezaPlana(p), L = pp.largo, A = pp.ancho;
       if (x + L > ANCHO_MAX && x > 0) { x = 0; y -= filaH + sep; filaH = 0; }
       const o = [x, y - A];
-      ents.push({ t: 'P', pts: [o, [x + L, y - A], [x + L, y], [x, y]], capa }); // contorno de corte, cerrado
+      if (pp.forma) {
+        const tr = P => P.map(([u, v]) => [o[0] + u, o[1] + v]);
+        ents.push({ t: 'P', pts: tr(pp.forma.ext), capa });
+        for (const h of pp.forma.huecos) { if (!capas.CORTE_INTERIOR) capas.CORTE_INTERIOR = { lw: .3, col: '#06c', aci: 5 }; ents.push({ t: 'P', pts: tr(h), capa: 'CORTE_INTERIOR' }); }
+        for (const c of pp.forma.cajeados) { const cp = 'CAJEADO_P' + nCapa(c.prof) + (c.cara === 'B' ? '_CARA_B' : ''); if (!capas[cp]) capas[cp] = { lw: .25, col: '#a0a', aci: 6 }; ents.push({ t: 'P', pts: tr(c.pts), capa: cp }); }
+      } else ents.push({ t: 'P', pts: [o, [x + L, y - A], [x + L, y], [x, y]], capa }); // contorno de corte, cerrado
       for (const h of pp.taladros) {
         const c = [o[0] + h.u, o[1] + h.v], cp = capaTaladro(h); if (!capas[cp]) capas[cp] = { lw: .25, col: '#c00', aci: h.cara === 'canto' ? 3 : h.cara === 'B' ? 6 : 1 };
         if (h.cara === 'canto') ents.push({ t: 'L', a: c, b: [c[0] + h.du * h.prof, c[1] + h.dv * h.prof], capa: cp }, { t: 'L', a: [c[0] - h.dv * h.d / 2, c[1] - h.du * h.d / 2], b: [c[0] + h.dv * h.d / 2, c[1] + h.du * h.d / 2], capa: cp });

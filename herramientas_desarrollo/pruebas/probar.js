@@ -215,6 +215,33 @@ prueba('armarios y cocina: correderas, barra, cajones interiores, vitrinas abati
   cierto(c.corte === 0, 'el cristal no va al corte del tablero');
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('piezas con forma: esquinas, pasacables, uñero, rebaje, contorno DXF y frente curvo (3D, DXF, G-code, STEP)', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const dxf = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LWPOLYLINE', '8', '0', '90', '4', '70', '1', '10', '0', '20', '0', '10', '400', '20', '0', '42', '0.4', '10', '400', '20', '300', '10', '0', '20', '300',
+    '0', 'CIRCLE', '8', '0', '10', '100', '20', '150', '40', '20', '0', 'ENDSEC', '0', 'EOF'].join('\n');
+  const r = await p.evaluate(dxf => {
+    const G = __app.G(), sa = G.nodos.find(n => n.tipo === 'salida'), c = G.cables.find(c => c.a[0] === sa.id);
+    const ns = [['redondear', { nombre: 'Techo', r: 60, esq: 'delante' }], ['recorte', { nombre: 'Techo', tipo: 'pasacables', borde: 'atras', dist: 60, w: 60 }],
+      ['recorte', { nombre: 'Puerta', tipo: 'unero', borde: 'arriba', w: 120, h: 25 }], ['recorte', { nombre: 'Suelo', tipo: 'rebaje', borde: 'delante', dist: 100, w: 200, h: 100, prof: 8 }],
+      ['contorno', { nombre: 'Lateral izquierdo', dxf: JSON.stringify(__app.leerContornoDXF(dxf)) }]].map(([t, v]) => __app.agregarNodo(t, 0, 0, v));
+    G.cables = G.cables.filter(x => x !== c); let prev = c.de;
+    for (const n of ns) { __app.conectar(prev[0], prev[1], n.id, 'piezas'); prev = [n.id, 'piezas']; }
+    __app.conectar(prev[0], prev[1], sa.id, c.a[1]);
+    G.nodos.find(n => n.tipo === 'cajones').v.curva = 30; __app.todoCambiado();
+    const M = __app.MODELO(), pl = n => __app.piezaPlana(M.find(x => x.nombre === n)).forma, s = __app.textoSTEP();
+    return { res: Object.values(__app.RES()).filter(r => r.est !== 'ok').length, techo: pl('Techo'), puerta: pl('Puerta izquierda').ext.length, suelo: pl('Suelo').cajeados.map(c => c.prof),
+      lat: pl('Lateral izquierdo'), curva: M.filter(x => x.curva === 30).length, fb: (s.match(/FACE_BOUND\(/g) || []).length, gc: __app.programasGcode().map(a => a.datos).join(''),
+      n: M.length, sol: (s.match(/MANIFOLD_SOLID_BREP\(/g) || []).length };
+  }, dxf);
+  cierto(!r.res, 'nodos con avisos o errores');
+  cierto(r.techo.ext.length > 8 && r.techo.huecos.length === 1 && r.puerta > 8 && r.suelo[0] === 8, 'techo, puerta y suelo: ' + JSON.stringify([r.techo.ext.length, r.techo.huecos.length, r.puerta, r.suelo]));
+  cierto(r.lat.ext.length > 20 && r.lat.huecos.length === 1 && r.curva === 3, 'lateral con contorno y frentes curvos');
+  cierto(r.fb >= 4 && r.sol === r.n, 'STEP con agujeros: ' + r.fb);
+  cierto(/\(REBAJE DE 8 MM\)/.test(r.gc) && /\(AGUJERO\)/.test(r.gc), 'G-code con rebaje y agujero');
+  const f = await bajar(p, () => p.evaluate(() => __app.exportar('dxfpiezas'))), t = fs.readFileSync(f, 'latin1');
+  cierto(/CORTE_INTERIOR/.test(t) && /CAJEADO_P8/.test(t), 'DXF de piezas con capas de interior y cajeado');
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));

@@ -294,12 +294,18 @@ function dibujarPieza(ents, f, cx, cy, W, H) {
   const p = f.piezas[0], pp = piezaPlana(p), L = pp.largo, A = pp.ancho;
   const Tx = (s, x, y, h, al = 'i', rot = 0, capa = 'TEXTO') => ents.push({ t: 'T', p: [x, y], s, h, al, rot, capa });
   Tx(f.num + '. ' + f.nombre, cx + 3, cy + H - 6, 3.2);
-  Tx(`${f.n} ud. · ${f.mat} ${fmt(f.grueso)} mm · final ${fmt(f.largo)} × ${fmt(f.ancho)} · cantos ${txtCantos(f.cantos)}${pp.volteada ? ' · taladros vistos por la otra cara' : ''}`, cx + 3, cy + H - 11, 2.2);
+  Tx(`${f.n} ud. · ${f.mat} ${fmt(f.grueso)} mm · final ${fmt(f.largo)} × ${fmt(f.ancho)} · cantos ${txtCantos(f.cantos)}${pp.volteada ? ' · taladros vistos por la otra cara' : ''}${pp.forma ? ' · con forma (ver DXF)' : ''}${p.curva ? ' · curvada: flecha ' + fmt(p.curva) + ' mm (en molde)' : ''}`, cx + 3, cy + H - 11, 2.2);
   // escala de la pieza en la celda (deja sitio a las cotas)
   const zw = W - 34, zh = H - 34, k = Math.min(zw / L, zh / A), ox = cx + 22 + (zw - L * k) / 2, oy = cy + 14 + (zh - A * k) / 2;
   const P = (u, v) => [ox + u * k, oy + v * k];
-  const rect = [P(0, 0), P(L, 0), P(L, A), P(0, A)];
-  rect.forEach((a, i) => ents.push({ t: 'L', a, b: rect[(i + 1) % 4], capa: 'CONTORNO' }));
+  const rect = pp.forma ? pp.forma.ext.map(([u, v]) => P(u, v)) : [P(0, 0), P(L, 0), P(L, A), P(0, A)];
+  const linea = (Q, capa) => Q.forEach((a, i) => ents.push({ t: 'L', a, b: Q[(i + 1) % Q.length], capa }));
+  if (pp.forma) {
+    if (pp.forma.ext.length > 4 || pp.forma.huecos.length) linea([P(0, 0), P(L, 0), P(L, A), P(0, A)], 'EJES'); // el rectángulo de corte, fino
+    pp.forma.huecos.forEach(h => linea(h.map(([u, v]) => P(u, v)), 'CONTORNO'));
+    pp.forma.cajeados.forEach(c => { linea(c.pts.map(([u, v]) => P(u, v)), c.cara === 'A' ? 'CONTORNO' : 'OCULTAS'); const m = c.pts.reduce((s, q) => [s[0] + q[0] / c.pts.length, s[1] + q[1] / c.pts.length], [0, 0]); Tx('rebaje ' + fmt(c.prof), ...P(m[0], m[1]), 1.8, 'c'); });
+  }
+  linea(rect, 'CONTORNO');
   // cantos chapados: raya gruesa por fuera del lado
   const E = ejesPieza(p), t = .9;
   for (const [kk, s] of pp.cantos.caras) {
@@ -377,7 +383,7 @@ function despiece(piezas) {
       const k = p.nombre + '|' + p.mat + '|' + M.txt; const h = herrajes.get(k) || { nombre: p.nombre, mat: m.n, medidas: M.txt, n: 0 }; h.n++; herrajes.set(k, h); continue;
     }
     const C = medidasCorte(p), nt = (p.taladros || []).length;
-    const k = [p.mat, redondo(M.largo), redondo(M.ancho), redondo(M.grueso), p.forma || 'caja', C.cantos.L, C.cantos.A, nt].join('|');
+    const pf = perfilPieza(p), k = [p.mat, redondo(M.largo), redondo(M.ancho), redondo(M.grueso), p.forma || 'caja', C.cantos.L, C.cantos.A, nt, pf ? JSON.stringify(pf.ext.map(q => q.map(x => Math.round(x)))) + pf.huecos.length + pf.cajeados.length : '', p.curva || ''].join('|');
     const f = tableros.get(k) || { nombres: new Map(), mat: m.n, matK: p.mat, largo: M.largo, ancho: M.ancho, grueso: M.grueso, canto: p.canto, cil: p.forma === 'cil',
       corteL: C.largo, corteA: C.ancho, cantos: C.cantos, taladros: nt, madera: m.tipo === 'madera', piezas: [], n: 0 };
     f.n++; f.piezas.push(p); f.nombres.set(p.nombre.replace(/ \d+$/, ''), 1); tableros.set(k, f);

@@ -164,6 +164,11 @@ function dialogoGcode() {
     descargar(nombreArchivo() + '_gcode.zip', zip(arch)); aviso(arch.length + ' programa' + (arch.length > 1 ? 's' : '') + ' de G-code');
   } }], '520px');
 }
+// desplaza un polígono d hacia la derecha de su recorrido (por fuera si va en sentido antihorario)
+function desplazarPoligono(P, d) {
+  const n = P.length, N = P.map((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; });
+  return P.map((a, i) => { const n1 = N[(i + n - 1) % n], n2 = N[i], m = [n1[0] + n2[0], n1[1] + n2[1]], lm = Math.hypot(m[0], m[1]); if (lm < 1e-6) return [a[0] + n2[0] * d, a[1] + n2[1] * d]; const u = [m[0] / lm, m[1] / lm], k = Math.min(d / Math.max(.3, u[0] * n2[0] + u[1] * n2[1]), 3 * d); return [a[0] + u[0] * k, a[1] + u[1] * k]; });
+}
 function programasGcode() {
   const R = optimizarCorte(MODELO), O = OPC_CORTE, g = O.gc, f = v => (Math.round(v * 1000) / 1000).toFixed(3).replace(/\.?0+$/, '') || '0', arch = [];
   const sinAcentos = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[()]/g, '').toUpperCase();
@@ -193,9 +198,31 @@ function programasGcode() {
     L.push(''); c(`Contornos con fresa D${fmt(g.fresa)}, pasadas de ${fmt(g.pasada)} mm hasta Z${f(zFin)}`);
     L.push('T1 M6', `S${Math.round(g.rpm)} M3`, `G0 Z${f(g.zseg)}`);
     const orden = H.piezas.slice().sort((a, b) => g.orden === 'pequenas' ? a.cw * a.ch - b.cw * b.ch : 0);
+    const pasadas = (zf, fn) => { for (let z = -Math.min(g.pasada, -zf); ; z = Math.max(zf, z - g.pasada)) { fn(z); if (z <= zf + 1e-9) break; } };
+    const recorrido = P => { L.push(`G0 X${f(P[0][0])} Y${f(P[0][1])}`, 'G0 Z2'); return z => { L.push(`G1 Z${f(z)} F${f(g.bajada)}`); P.slice(1).concat([P[0]]).forEach((p, i) => L.push(`${i ? '' : 'G1 '}X${f(p[0])} Y${f(p[1])}${i ? '' : ' F' + f(g.avance)}`)); }; };
     for (const q of orden) {
       const x0 = q.x - r, y0 = q.y - r, x1 = q.x + q.cw + r, y1 = q.y + q.ch + r;
       c(`Pieza ${q.num}: ${q.p.nombre} ${fmt(q.w)} x ${fmt(q.h)}`);
+      const fo = q.pp.forma;
+      if (fo) { // pieza con forma: primero los cajeados y agujeros de dentro, luego el contorno (desplazados el radio de la fresa)
+        const tab = P => P.map(([u, v]) => taladroEnTablero(q, { u, v }));
+        for (const cj of fo.cajeados) {
+          if (cj.cara !== 'A') { avisos.push(`pieza ${q.num} ${q.p.nombre}: rebaje en la cara de abajo`); continue; }
+          const Q = tab(cj.pts), xs = Q.map(p => p[0]), ys = Q.map(p => p[1]), a0 = Math.min(...xs) + r, a1 = Math.max(...xs) - r, b0 = Math.min(...ys) + r, b1 = Math.max(...ys) - r;
+          if (a1 < a0 || b1 < b0) { avisos.push(`pieza ${q.num}: rebaje más estrecho que la fresa`); continue; }
+          c(`Rebaje de ${fmt(cj.prof)} mm`); L.push(`G0 X${f(a0)} Y${f(b0)}`, 'G0 Z2');
+          pasadas(-cj.prof, z => { L.push(`G1 Z${f(z)} F${f(g.bajada)}`); let ida = true; for (let y = b0; ; y = Math.min(b1, y + r * 1.4)) { L.push(`G1 X${f(ida ? a0 : a1)} Y${f(y)} F${f(g.avance)}`, `X${f(ida ? a1 : a0)}`); ida = !ida; if (y >= b1) break; } L.push(`G1 X${f(a0)} Y${f(b0)}`, `X${f(a1)}`, `Y${f(b1)}`, `X${f(a0)}`, `Y${f(b0)}`); });
+          L.push(`G0 Z${f(g.zseg)}`);
+        }
+        for (const h of fo.huecos) {
+          const Q = desplazarPoligono(tab(h), r); // el hueco va en sentido horario: hacia su lado derecho = hacia dentro del hueco
+          if (Math.abs(areaPoligono(Q)) < r * r || Math.sign(areaPoligono(Q)) !== Math.sign(areaPoligono(tab(h)))) { avisos.push(`pieza ${q.num}: agujero más pequeño que la fresa`); continue; }
+          c('Agujero'); const ir = recorrido(Q.slice().reverse()); pasadas(zFin, ir); L.push(`G0 Z${f(g.zseg)}`); // antihorario: concordancia por dentro
+        }
+        const ext = desplazarPoligono(tab(fo.ext), r), ir = recorrido(ext.slice().reverse()); // contorno horario por fuera
+        pasadas(zFin, ir); L.push(`G0 Z${f(g.zseg)}`);
+        continue;
+      }
       L.push(`G0 X${f(x0)} Y${f(y0)}`, 'G0 Z2');
       for (let z = -Math.min(g.pasada, -zFin); ; z = Math.max(zFin, z - g.pasada)) {
         L.push(`G1 Z${f(z)} F${f(g.bajada)}`, `G1 X${f(x0)} Y${f(y1)} F${f(g.avance)}`, `X${f(x1)}`, `Y${f(y0)}`, `X${f(x0)}`); // sentido horario visto desde arriba: corte en concordancia por fuera

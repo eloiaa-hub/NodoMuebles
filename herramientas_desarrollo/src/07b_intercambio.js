@@ -10,6 +10,18 @@ function poliedroPieza(p) {
     for (let i = 0; i < N; i++) F.push([i, (i + 1) % N, N + (i + 1) % N, N + i]);
     return { V: V.map(v => puntoPieza(p, v)), F };
   }
+  const pf = perfilPieza(p);
+  if (pf) { // prisma del contorno, con sus agujeros (caras con lazos interiores); las caras salen ya orientadas hacia fuera
+    const E = ejesPieza(p), mn = min3(p), V = [], F = [], lazos = [pf.ext].concat(pf.huecos), idx = [];
+    for (const g of [0, pf.T]) lazos.forEach((Lz, k) => { if (!idx[k]) idx[k] = []; idx[k].push(Lz.map(([u, v]) => { const w = mn.slice(); w[E.l] += u; w[E.a] += v; w[E.g] += g; V.push(w); return V.length - 1; })); });
+    const ab = k => idx[k][0], ar = k => idx[k][1], rev = a => a.slice().reverse();
+    F.push({ o: ar(0), h: idx.slice(1).map((_, k) => ar(k + 1)) }, { o: rev(ab(0)), h: idx.slice(1).map((_, k) => rev(ab(k + 1))) });
+    idx.forEach((_, k) => { const b = ab(k), t = ar(k), n = b.length; for (let i = 0; i < n; i++) F.push({ o: [b[i], b[(i + 1) % n], t[(i + 1) % n], t[i]], h: [] }); });
+    const e = i => { const v = [0, 0, 0]; v[i] = 1; return v; }, a = e(E.l), b = e(E.a), c = e(E.g);
+    const det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    if (det < 0) F.forEach(f => { f.o.reverse(); f.h.forEach(h => h.reverse()); });
+    return { V, F, orientado: true };
+  }
   return { V: esquinasPieza(p), F: [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]] };
 }
 function textoSTEP() {
@@ -32,21 +44,23 @@ function textoSTEP() {
   const solidos = [], cuenta = {};
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(...a), nrm = a => { const l = len(a) || 1; return a.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   for (const p of MODELO) {
-    const { V, F } = poliedroPieza(p), cen = V.reduce((a, v) => a.map((x, i) => x + v[i] / V.length), [0, 0, 0]);
+    const { V, F, orientado } = poliedroPieza(p), cen = V.reduce((a, v) => a.map((x, i) => x + v[i] / V.length), [0, 0, 0]);
     const vp = V.map(v => E(`VERTEX_POINT('',${pto(v)})`)), aristas = new Map(), caras = [];
-    for (let f of F) {
-      // normal de Newell; si apunta hacia dentro, se da la vuelta a la cara
+    for (let cara of F) {
+      let f = cara.o || cara; const huecos = cara.h || [];
+      // normal de Newell; si apunta hacia dentro, se da la vuelta a la cara (salvo si ya vienen orientadas)
       let n = [0, 0, 0]; f.forEach((a, i) => { const P = V[a], Q = V[f[(i + 1) % f.length]]; n[0] += (P[1] - Q[1]) * (P[2] + Q[2]); n[1] += (P[2] - Q[2]) * (P[0] + Q[0]); n[2] += (P[0] - Q[0]) * (P[1] + Q[1]); });
       const fc = f.reduce((a, i) => a.map((x, j) => x + V[i][j] / f.length), [0, 0, 0]);
-      if (n[0] * (fc[0] - cen[0]) + n[1] * (fc[1] - cen[1]) + n[2] * (fc[2] - cen[2]) < 0) { f = f.slice().reverse(); n = n.map(x => -x); }
+      if (!orientado && n[0] * (fc[0] - cen[0]) + n[1] * (fc[1] - cen[1]) + n[2] * (fc[2] - cen[2]) < 0) { f = f.slice().reverse(); n = n.map(x => -x); }
       n = nrm(n);
-      const oe = f.map((a, i) => {
+      const lazo = f => E(`EDGE_LOOP('',(${f.map((a, i) => {
         const b = f[(i + 1) % f.length], k = a < b ? a + '-' + b : b + '-' + a;
         if (!aristas.has(k)) { const d = sub(V[b], V[a]); aristas.set(k, { a, e: E(`EDGE_CURVE('',${vp[a]},${vp[b]},${E(`LINE('',${pto(V[a])},${E(`VECTOR('',${dir(nrm(d))},${r(len(d))})`)})`)},.T.)`) }); }
         const ar = aristas.get(k); return E(`ORIENTED_EDGE('',*,*,${ar.e},${ar.a === a ? '.T.' : '.F.'})`);
-      });
+      }).join(',')}))`);
       const ref = nrm(sub(V[f[1]], V[f[0]])), plano = E(`PLANE('',${E(`AXIS2_PLACEMENT_3D('',${pto(V[f[0]])},${dir(n)},${dir(ref)})`)})`);
-      caras.push(E(`ADVANCED_FACE('',(${E(`FACE_OUTER_BOUND('',${E(`EDGE_LOOP('',(${oe.join(',')}))`)},.T.)`)}),${plano},.T.)`));
+      const bordes = [E(`FACE_OUTER_BOUND('',${lazo(f)},.T.)`)].concat(huecos.map(h => E(`FACE_BOUND('',${lazo(h)},.T.)`)));
+      caras.push(E(`ADVANCED_FACE('',(${bordes.join(',')}),${plano},.T.)`));
     }
     const nm = p.nombre; cuenta[nm] = (cuenta[nm] || 0) + 1;
     solidos.push(E(`MANIFOLD_SOLID_BREP(${str(nm + (cuenta[nm] > 1 ? ' ' + cuenta[nm] : ''))},${E(`CLOSED_SHELL('',(${caras.join(',')}))`)})`));

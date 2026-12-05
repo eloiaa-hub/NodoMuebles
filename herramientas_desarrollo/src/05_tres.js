@@ -131,7 +131,12 @@ function geometriaPieza(p) {
     if (p.eje === 'x') g.rotateZ(Math.PI / 2); else if (p.eje === 'z') g.rotateX(Math.PI / 2);
     return g;
   }
-  const g = new T.BoxGeometry(p.w, p.h, p.d), pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+  const pf = perfilPieza(p), g = pf ? geometriaPerfil(p, pf) : p.curva ? geometriaCurva(p) : new T.BoxGeometry(p.w, p.h, p.d);
+  uvMadera(g, p);
+  return g;
+}
+function uvMadera(g, p) {
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
   // coordenadas de textura en mm (1 unidad = 1 m de madera), con la veta a lo largo de la medida mayor; desplazamiento al azar por pieza
   const dims = [p.w, p.h, p.d], veta = dims.indexOf(Math.max(...dims)), du = hashTxt(p.id || p.nombre) * 3, dv = hashTxt((p.id || '') + 'v') * 3;
   for (let i = 0; i < pos.count; i++) {
@@ -161,6 +166,7 @@ function construir3D() {
     else malla.position.set(cx, cy, cz);
     if (p.inc && p.inc.length) { malla.matrixAutoUpdate = false; malla.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
     cont.add(malla);
+    { const pf = perfilPieza(p); if (pf && pf.cajeados.length) mallasCajeados(p, pf).forEach(m => malla.add(m)); }
     if (verTaladros && p.taladros && p.taladros.length) { // taladros: discos oscuros sobre la cara
       const base = p.abre && p.abre.t === 'g' ? p.abre.p : [0, 0, 0];
       for (const h of p.taladros) {
