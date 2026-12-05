@@ -114,27 +114,33 @@ function exportarDXFPlano() {
 // piezas planas a tamaño real (1:1), cada una con su rótulo, ordenadas por material y grosor: para CNC o láser
 function exportarDXFPiezas() {
   const d = despiece(); if (!d.filas.length) return aviso('No hay piezas');
-  const ents = [], capas = {}; let x = 0, y = 0, filaH = 0, ultimo = null;
-  const ANCHO_MAX = 3000, sep = 30;
+  const ents = [], capas = { TEXTO: CAPAS.TEXTO, ROTULOS: { lw: .18, col: '#555', aci: 8 } }; let x = 0, y = 0, filaH = 0, ultimo = null, nTal = 0;
+  const ANCHO_MAX = 3000, sep = 40;
   for (const f of d.filas.filter(f => !f.cil)) {
-    const capa = (f.matK + '_' + fmt(f.grueso)).toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+    const capa = ('CORTE_' + f.matK + '_' + fmt(f.grueso)).toUpperCase().replace(/[^A-Z0-9_]/g, '_');
     if (!capas[capa]) capas[capa] = { lw: .3, col: '#000', aci: 1 + Object.keys(capas).length % 6 };
     if (ultimo !== capa && ultimo !== null) { x = 0; y -= filaH + sep * 3; filaH = 0; }
     if (ultimo !== capa) ents.push({ t: 'T', p: [0, y + 20], s: f.mat + ' ' + fmt(f.grueso) + ' mm', hReal: 22, al: 'i', capa: 'TEXTO' });
     ultimo = capa;
-    for (let k = 0; k < f.n; k++) {
-      if (x + f.largo > ANCHO_MAX && x > 0) { x = 0; y -= filaH + sep; filaH = 0; }
-      const a = [x, y - f.ancho], b = [x + f.largo, y - f.ancho], c = [x + f.largo, y], dd = [x, y];
-      ents.push({ t: 'P', pts: [a, b, c, dd], capa }); // contorno cerrado (polilínea): lo lee bien el CAM
-      const ht = clamp(Math.min(f.ancho, f.largo) / 6, 6, 30);
-      ents.push({ t: 'T', p: [x + f.largo / 2, y - f.ancho / 2 + ht * .2], s: f.num + '. ' + f.nombre, hReal: ht, al: 'c', capa: 'ROTULOS' });
-      ents.push({ t: 'T', p: [x + f.largo / 2, y - f.ancho / 2 - ht * 1.3], s: fmt(f.largo) + ' x ' + fmt(f.ancho), hReal: ht * .8, al: 'c', capa: 'ROTULOS' });
-      x += f.largo + sep; filaH = Math.max(filaH, f.ancho);
+    for (const p of f.piezas) {
+      const pp = piezaPlana(p), L = pp.largo, A = pp.ancho;
+      if (x + L > ANCHO_MAX && x > 0) { x = 0; y -= filaH + sep; filaH = 0; }
+      const o = [x, y - A];
+      ents.push({ t: 'P', pts: [o, [x + L, y - A], [x + L, y], [x, y]], capa }); // contorno de corte, cerrado
+      for (const h of pp.taladros) {
+        const c = [o[0] + h.u, o[1] + h.v], cp = capaTaladro(h); if (!capas[cp]) capas[cp] = { lw: .25, col: '#c00', aci: h.cara === 'canto' ? 3 : h.cara === 'B' ? 6 : 1 };
+        if (h.cara === 'canto') ents.push({ t: 'L', a: c, b: [c[0] + h.du * h.prof, c[1] + h.dv * h.prof], capa: cp }, { t: 'L', a: [c[0] - h.dv * h.d / 2, c[1] - h.du * h.d / 2], b: [c[0] + h.dv * h.d / 2, c[1] + h.du * h.d / 2], capa: cp });
+        else ents.push({ t: 'C', c, r: h.d / 2, capa: cp });
+        nTal++;
+      }
+      const ht = clamp(Math.min(A, L) / 7, 6, 28);
+      ents.push({ t: 'T', p: [x + L / 2, y - A / 2 + ht * .2], s: f.num + '. ' + p.nombre, hReal: ht, al: 'c', capa: 'ROTULOS' });
+      ents.push({ t: 'T', p: [x + L / 2, y - A / 2 - ht * 1.3], s: fmt(L) + ' x ' + fmt(A) + (pp.cantos.t ? ' (corte)' : ''), hReal: ht * .8, al: 'c', capa: 'ROTULOS' });
+      x += L + sep; filaH = Math.max(filaH, A);
     }
   }
-  capas.ROTULOS = { lw: .18, col: '#555', aci: 8 }; capas.TEXTO = CAPAS.TEXTO;
   descargar(nombreArchivo() + '_piezas.dxf', textoDXF(ents, capas, true), 'application/dxf');
-  aviso('Piezas a tamaño real (1:1, mm), una capa por material y grosor');
+  aviso('Piezas a medida de corte (1:1, mm): una capa por material y grosor' + (nTal ? ' y una por cada taladro (diámetro y profundidad)' : ''), 5000);
 }
 
 /* ---------- PDF vectorial: hoja 1, el plano (A3); hoja 2, el despiece (A4) ---------- */
@@ -175,25 +181,28 @@ function contenidoPlanoPDF(pl) {
   return C;
 }
 function contenidoDespiecePDF(d) {
-  const mm = 72 / 25.4, W = 210, H = 297, n = v => (+v).toFixed(3); let C = '0 g 0 G\n', y = H - 18;
+  const mm = 72 / 25.4, W = 297, H = 210, n = v => (+v).toFixed(3); let C = '0 g 0 G\n', y = H - 16;
   const linea = (x0, y0, x1, y1, lw = .2) => { C += `${n(lw * mm)} w ${n(x0 * mm)} ${n(y0 * mm)} m ${n(x1 * mm)} ${n(y1 * mm)} l S\n`; };
   const tx = (s, x, yy, h, al, b) => { C += pdfTexto(s, x * mm, yy * mm, h, al, 0, b); };
-  tx('DESPIECE · ' + (G.nombre || 'Mueble'), 15, y, 4.2, 'i', true); y -= 6;
-  tx('Medidas en mm, sin descontar canto. Hoja 2 del plano. ' + new Date().toLocaleDateString('es-ES'), 15, y, 2.6, 'i'); y -= 9;
-  const cols = [[15, 'Nº', 'i'], [24, 'Pieza', 'i'], [96, 'Cant.', 'd'], [118, 'Largo', 'd'], [138, 'Ancho', 'd'], [156, 'Grueso', 'd'], [160, 'Material', 'i'], [195, 'Canto', 'd']];
-  const cab = () => { cols.forEach(([x, t, al]) => tx(t, x, y, 2.8, al, true)); linea(15, y - 1.6, 195, y - 1.6, .35); y -= 6; };
+  const pag = () => { C += '\x00PAGINA\x00'; y = H - 16; };
+  tx('DESPIECE · ' + (G.nombre || 'Mueble'), 14, y, 4.2, 'i', true); y -= 6;
+  tx('Medidas en mm. Corte: medida a la que se corta (descontado el canto de 1 mm o más). Cantos: L = lados largos, A = cortos. ' + new Date().toLocaleDateString('es-ES'), 14, y, 2.6, 'i'); y -= 8;
+  const cols = [[14, 'Nº', 'i'], [22, 'Pieza', 'i'], [110, 'Cant.', 'd'], [130, 'Largo', 'd'], [148, 'Ancho', 'd'], [164, 'Grueso', 'd'], [169, 'Material', 'i'], [207, 'Cantos', 'i'], [262, 'Corte', 'd'], [283, 'Tal.', 'd']];
+  const cab = () => { cols.forEach(([x, t, al]) => tx(t, x, y, 2.8, al, true)); linea(14, y - 1.6, 283, y - 1.6, .35); y -= 6; };
   cab();
   for (const f of d.filas) {
-    if (y < 20) { C += '\x00PAGINA\x00'; y = H - 18; cab(); }
-    let nom = f.nombre; const mmTxt = t => medidor(t) * 2.8 / .718; while (nom.length > 4 && mmTxt(nom) > 62) nom = nom.slice(0, -2).trimEnd() + '…', nom = nom.replace(/……$/, '…');
-    tx(String(f.num), 15, y, 2.8, 'i'); tx(nom, 24, y, 2.8, 'i'); tx(String(f.n), 96, y, 2.8, 'd');
-    tx(f.cil ? 'Ø' + fmt(f.ancho) + ' × ' + fmt(f.largo) : fmt(f.largo), 118, y, 2.8, 'd'); if (!f.cil) { tx(fmt(f.ancho), 138, y, 2.8, 'd'); tx(fmt(f.grueso), 156, y, 2.8, 'd'); }
-    tx(f.mat.length > 16 ? f.mat.slice(0, 15) + '…' : f.mat, 160, y, 2.8, 'i'); tx(f.canto && f.canto !== '0' ? String(f.canto).replace('.', ',') : '—', 195, y, 2.8, 'd');
-    linea(15, y - 1.8, 195, y - 1.8, .1); y -= 5.6;
+    if (y < 16) { pag(); cab(); }
+    let nom = f.nombre; const mmTxt = t => medidor(t) * 2.8 / .718; while (nom.length > 4 && mmTxt(nom) > 84) nom = nom.slice(0, -2).trimEnd() + '…', nom = nom.replace(/……$/, '…');
+    tx(String(f.num), 14, y, 2.8, 'i'); tx(nom, 22, y, 2.8, 'i'); tx(String(f.n), 110, y, 2.8, 'd');
+    tx(f.cil ? 'Ø' + fmt(f.ancho) + ' × ' + fmt(f.largo) : fmt(f.largo), 130, y, 2.8, 'd'); if (!f.cil) { tx(fmt(f.ancho), 148, y, 2.8, 'd'); tx(fmt(f.grueso), 164, y, 2.8, 'd'); }
+    tx(f.mat.length > 18 ? f.mat.slice(0, 17) + '…' : f.mat, 169, y, 2.8, 'i'); tx(txtCantos(f.cantos), 207, y, 2.8, 'i');
+    if (!f.cil) tx(fmt(f.corteL) + ' × ' + fmt(f.corteA), 262, y, 2.8, 'd'); if (f.taladros) tx(String(f.taladros), 283, y, 2.8, 'd');
+    linea(14, y - 1.8, 283, y - 1.8, .1); y -= 5.4;
   }
-  if (d.herrajes.length) { y -= 4; tx('Herrajes', 15, y, 3.2, 'i', true); y -= 6; for (const h of d.herrajes) { if (y < 20) { C += '\x00PAGINA\x00'; y = H - 18; } tx(`${h.n} × ${h.nombre} (${h.medidas}, ${h.mat})`, 18, y, 2.8, 'i'); y -= 5; } }
-  y -= 4; tx('Superficie de tablero', 15, y, 3.2, 'i', true); y -= 6;
-  for (const [k, m2] of d.resumen) { if (y < 20) { C += '\x00PAGINA\x00'; y = H - 18; } tx(k + ': ' + String(redondo(m2, 2)).replace('.', ',') + ' m²', 18, y, 2.8, 'i'); y -= 5; }
+  const bloque = (tit, lineas) => { if (!lineas.length) return; y -= 4; if (y < 24) pag(); tx(tit, 14, y, 3.2, 'i', true); y -= 6; for (const l of lineas) { if (y < 14) pag(); tx(l, 18, y, 2.8, 'i'); y -= 5; } };
+  bloque('Herrajes', d.herrajes.map(h => `${h.n} × ${h.nombre} (${h.medidas}, ${h.mat})`));
+  bloque('Canto', d.cantos.map(([k, m]) => k + ': ' + String(redondo(m, 1)).replace('.', ',') + ' m'));
+  bloque('Superficie de tablero', d.resumen.map(([k, m2]) => k + ': ' + String(redondo(m2, 2)).replace('.', ',') + ' m²'));
   return C.split('\x00PAGINA\x00').map(c => ({ w: W, h: H, C: c }));
 }
 function exportarPDF() {
@@ -204,10 +213,10 @@ function exportarPDF() {
 }
 function exportarCSV() {
   const d = despiece(); if (!d.filas.length) return aviso('No hay piezas');
-  const q = s => '"' + String(s).replace(/"/g, '""') + '"', L = ['Nº;Pieza;Cantidad;Largo;Ancho;Grueso;Material;Canto'];
-  for (const f of d.filas) L.push([f.num, q(f.nombre), f.n, fmt(f.largo), f.cil ? '' : fmt(f.ancho), f.cil ? '' : fmt(f.grueso), q(f.mat), f.canto || ''].join(';'));
-  for (const h of d.herrajes) L.push(['', q(h.nombre + ' (' + h.medidas + ')'), h.n, '', '', '', q(h.mat), ''].join(';'));
-  descargar(nombreArchivo() + '_despiece.csv', '﻿' + L.join('\r\n'), 'text/csv');
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"', L = ['Nº;Pieza;Cantidad;Largo;Ancho;Grueso;Material;Cantos L;Cantos A;Grosor canto;Corte largo;Corte ancho;Taladros'];
+  for (const f of d.filas) L.push([f.num, q(f.nombre), f.n, fmt(f.largo), f.cil ? '' : fmt(f.ancho), f.cil ? '' : fmt(f.grueso), q(f.mat), f.cantos.L, f.cantos.A, f.cantos.t ? fmt(f.cantos.t) : '', f.cil ? '' : fmt(f.corteL), f.cil ? '' : fmt(f.corteA), f.taladros].join(';'));
+  for (const h of d.herrajes) L.push(['', q(h.nombre + ' (' + h.medidas + ')'), h.n, '', '', '', q(h.mat), '', '', '', '', '', ''].join(';'));
+  descargar(nombreArchivo() + '_despiece.csv', '\ufeff' + L.join('\r\n'), 'text/csv');
 }
 function exportar(tipo) {
   if (tipo !== 'json' && !MODELO.length) return aviso('No hay ningún mueble que exportar');

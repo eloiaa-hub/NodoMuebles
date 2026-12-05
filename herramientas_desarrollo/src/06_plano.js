@@ -187,30 +187,34 @@ function pintarPlano() {
 /* ---------- despiece ---------- */
 function despiece(piezas) {
   piezas = piezas || MODELO;
-  const tableros = new Map(), herrajes = new Map();
+  const tableros = new Map(), herrajes = new Map(), ml = new Map();
   for (const p of piezas) {
     const m = infoMat(p.mat), M = medidasPieza(p);
     if (p.rol === 'tirador' || (p.rol === 'pata' && m.tipo === 'metal')) {
       const k = p.nombre + '|' + p.mat + '|' + M.txt; const h = herrajes.get(k) || { nombre: p.nombre, mat: m.n, medidas: M.txt, n: 0 }; h.n++; herrajes.set(k, h); continue;
     }
-    const k = [p.mat, redondo(M.largo), redondo(M.ancho), redondo(M.grueso), p.forma || 'caja'].join('|');
-    const f = tableros.get(k) || { nombres: new Map(), mat: m.n, matK: p.mat, largo: M.largo, ancho: M.ancho, grueso: M.grueso, canto: p.canto, cil: p.forma === 'cil', n: 0 };
-    f.n++; f.nombres.set(p.nombre.replace(/ \d+$/, ''), (f.nombres.get(p.nombre.replace(/ \d+$/, '')) || 0) + 1); tableros.set(k, f);
+    const C = medidasCorte(p), nt = (p.taladros || []).length;
+    const k = [p.mat, redondo(M.largo), redondo(M.ancho), redondo(M.grueso), p.forma || 'caja', C.cantos.L, C.cantos.A, nt].join('|');
+    const f = tableros.get(k) || { nombres: new Map(), mat: m.n, matK: p.mat, largo: M.largo, ancho: M.ancho, grueso: M.grueso, canto: p.canto, cil: p.forma === 'cil',
+      corteL: C.largo, corteA: C.ancho, cantos: C.cantos, taladros: nt, madera: m.tipo === 'madera', piezas: [], n: 0 };
+    f.n++; f.piezas.push(p); f.nombres.set(p.nombre.replace(/ \d+$/, ''), 1); tableros.set(k, f);
+    if (C.cantos.t) { const kk = String(C.cantos.t).replace('.', ',') + ' mm (' + m.n + ')'; ml.set(kk, (ml.get(kk) || 0) + ((C.cantos.L * M.largo + C.cantos.A * M.ancho) / 1000)); }
   }
   const filas = [...tableros.values()].sort((a, b) => a.mat.localeCompare(b.mat) || b.grueso - a.grueso || b.largo - a.largo).map((f, i) => ({ ...f, num: i + 1, nombre: [...f.nombres.keys()].join(', ') }));
   const resumen = new Map();
   for (const f of filas) { if (f.cil) continue; const k = f.mat + ' ' + fmt(f.grueso) + ' mm'; resumen.set(k, (resumen.get(k) || 0) + f.n * f.largo * f.ancho / 1e6); }
-  return { filas, herrajes: [...herrajes.values()], resumen: [...resumen.entries()] };
+  return { filas, herrajes: [...herrajes.values()].concat(herrajesDeTaladros(piezas)), resumen: [...resumen.entries()], cantos: [...ml.entries()] };
 }
 function pintarDespiece() {
   const z = $('#tablaDespiece');
   if (!MODELO.length) { z.innerHTML = '<p class="vacio">No hay piezas.</p>'; return; }
   const d = despiece();
-  let h = `<table class="tabla desp"><thead><tr><th>Nº</th><th>Pieza</th><th>Cant.</th><th>Largo</th><th>Ancho</th><th>Grueso</th><th>Material</th><th>Canto</th></tr></thead><tbody>`;
-  for (const f of d.filas) h += `<tr><td>${f.num}</td><td>${esc(f.nombre)}</td><td class="n">${f.n}</td><td class="n">${f.cil ? 'Ø' + fmt(f.ancho) + ' × ' + fmt(f.largo) : fmt(f.largo)}</td><td class="n">${f.cil ? '' : fmt(f.ancho)}</td><td class="n">${f.cil ? '' : fmt(f.grueso)}</td><td><span class="muestra" style="background:${infoMat(f.matK).hex}"></span>${esc(f.mat)}</td><td>${f.canto && f.canto !== '0' ? String(f.canto).replace('.', ',') + ' mm' : '—'}</td></tr>`;
+  let h = `<table class="tabla desp"><thead><tr><th>Nº</th><th>Pieza</th><th>Cant.</th><th>Largo</th><th>Ancho</th><th>Grueso</th><th>Material</th><th title="Cantos chapados: L = en los lados largos, A = en los cortos">Cantos</th><th title="Medida de corte: la final menos el canto (de 1 mm o más)">Corte</th><th title="Taladros por pieza">Tal.</th></tr></thead><tbody>`;
+  for (const f of d.filas) h += `<tr><td>${f.num}</td><td>${esc(f.nombre)}</td><td class="n">${f.n}</td><td class="n">${f.cil ? 'Ø' + fmt(f.ancho) + ' × ' + fmt(f.largo) : fmt(f.largo)}</td><td class="n">${f.cil ? '' : fmt(f.ancho)}</td><td class="n">${f.cil ? '' : fmt(f.grueso)}</td><td><span class="muestra" style="background:${infoMat(f.matK).hex}"></span>${esc(f.mat)}</td><td>${txtCantos(f.cantos)}</td><td class="n">${f.cil ? '' : fmt(f.corteL) + ' × ' + fmt(f.corteA)}</td><td class="n">${f.taladros || ''}</td></tr>`;
   h += '</tbody></table>';
   if (d.herrajes.length) h += `<h4>Herrajes</h4><table class="tabla desp"><thead><tr><th>Herraje</th><th>Cant.</th><th>Medidas</th><th>Material</th></tr></thead><tbody>${d.herrajes.map(x => `<tr><td>${esc(x.nombre)}</td><td class="n">${x.n}</td><td>${esc(x.medidas)}</td><td>${esc(x.mat)}</td></tr>`).join('')}</tbody></table>`;
+  if (d.cantos.length) h += `<h4>Canto</h4><table class="tabla desp"><tbody>${d.cantos.map(([k, m]) => `<tr><td>${esc(k)}</td><td class="n">${String(redondo(m, 1)).replace('.', ',')} m</td></tr>`).join('')}</tbody></table>`;
   h += `<h4>Superficie de tablero</h4><table class="tabla desp"><tbody>${d.resumen.map(([k, m2]) => `<tr><td>${esc(k)}</td><td class="n">${String(redondo(m2, 2)).replace('.', ',')} m²</td></tr>`).join('')}</tbody></table>`;
-  h += `<p class="nota">Medidas en mm, sin descontar canto. El largo es la medida mayor de la pieza; en las piezas verticales va en vertical (sentido de la veta).</p>`;
+  h += `<p class="nota">Medidas en mm. Largo, ancho y grueso: la pieza terminada. «Corte»: la medida a la que se corta, descontando el canto de 1 mm o más. Cantos: L = en los lados largos, A = en los cortos. El largo es la medida mayor (en la madera, el sentido de la veta).</p>`;
   z.innerHTML = h;
 }

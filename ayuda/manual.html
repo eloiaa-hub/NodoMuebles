@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.2 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.3 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -63,11 +63,12 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <a href="#v3d">10. La vista 3D</a><br>
   <a href="#foto">11. Render fotorrealista</a><br>
   <a href="#plano">12. Plano y despiece</a><br>
-  <a href="#exportar">13. Exportar</a><br>
-  <a href="#guardar">14. Guardar y abrir</a><br>
-  <a href="#teclas">15. Atajos de teclado</a><br>
-  <a href="#modulos">16. Módulos</a><br>
-  <a href="#limites">17. Límites de esta versión</a><br>
+  <a href="#fabricar">13. Fabricar: cantos, uniones, corte y CNC</a><br>
+  <a href="#exportar">14. Exportar</a><br>
+  <a href="#guardar">15. Guardar y abrir</a><br>
+  <a href="#teclas">16. Atajos de teclado</a><br>
+  <a href="#modulos">17. Módulos</a><br>
+  <a href="#limites">18. Límites de esta versión</a><br>
 </div>
 
 <h2 id="que">1. Qué es</h2>
@@ -163,7 +164,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>⋯ Serie</td><td>Inicio, paso y cantidad → lista de números.</td></tr>
 <tr><td>± Operación</td><td>A + B, A − B, A × B, A ÷ B, mínimo, máximo o redondear al múltiplo de B.</td></tr>
 <tr><td>ƒ Expresión</td><td>Una fórmula con x, y, z, por ejemplo <code>(x - 2*19) / 3</code>. Admite min, max, round, floor, ceil, abs, sqrt.</td></tr>
-<tr><td>▭ Tablero</td><td>Material (melaminas, lacados, DM, maderas, contrachapado, cristal), grosor y canto (para el despiece).</td></tr>
+<tr><td>▭ Tablero</td><td>Material (melaminas, lacados, DM, maderas, contrachapado, cristal), grosor, canto (0,4, 1 o 2 mm) y dónde va: en los cantos vistos o en los cuatro.</td></tr>
 </table>
 <h3><span class="cat" style="background:#a8692f">Mueble</span></h3>
 <table>
@@ -174,6 +175,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>◫ Puertas</td><td>Mueble o hueco, En huecos, Tablero, Holgura → Mueble, Piezas</td><td>Una (bisagras a la izquierda o a la derecha), dos, o abatible hacia arriba o hacia abajo. Montaje exterior (tapa los cantos) o interior (enrasada). Holgura: separación entre puertas; en los bordes queda la mitad. Tirador: barra, pomo o ninguno, en metal negro, aluminio o latón.</td></tr>
 <tr><td>☷ Cajones</td><td>Mueble o hueco, En huecos, Cantidad, Tablero frente, Tablero cajón, Reparto, Holgura → Mueble, Piezas</td><td>Frentes apilados y, detrás, la caja de cada cajón: dos laterales, delantera, trasera y fondo de 8 mm. Guías laterales (12,5 mm por lado) u ocultas (5 mm). El largo del cajón se redondea a 50 mm (largos de guía).</td></tr>
 <tr><td>⊥ Base</td><td>Mueble, Tablero zócalo, Alto, Retranqueo, Grueso pata → Piezas</td><td>Sube el mueble y le pone zócalo (frente, trasera y costados) o cuatro patas (seis si mide más de 1400 mm): cuadradas, redondas o de metal finas.</td></tr>
+<tr><td>⦿ Uniones</td><td>Mueble, Separación máx., Distancia al borde → Piezas</td><td>Pone taladros donde el canto de una pieza toca la cara de otra: espigas Ø8, minifix (en los extremos, con espigas entre medias) o tornillos Ø4 pasantes. También cazoletas Ø35 en las puertas con sus placas en el costado, y soportes Ø5 para las baldas móviles. Va al final de la cadena, antes del nodo Mueble.</td></tr>
 <tr><td>▔ Encimera</td><td>Mueble, Tablero, vuelos → Piezas</td><td>Un tablero encima, con vuelo delante, a los lados y detrás.</td></tr>
 </table>
 <h3><span class="cat" style="background:#16897d">Transformar</span> <span class="cat" style="background:#7d4fa8">Listas</span> <span class="cat" style="background:#2c8c46">Salida</span></h3>
@@ -227,26 +229,43 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <p>El <b>Despiece</b> agrupa las piezas iguales (mismo material y medidas) y da cantidad, largo, ancho, grueso, material y canto; aparte, los herrajes (tiradores, patas de metal) y la superficie de tablero por material y grosor.</p>
 <figure><img src="img/despiece.jpg" alt="Despiece" style="max-width:640px"><figcaption>El despiece del aparador.</figcaption></figure>
 
-<h2 id="exportar">13. Exportar</h2>
+<h2 id="fabricar">13. Fabricar: cantos, uniones, corte y CNC</h2>
+<h3>Cantos y medida de corte</h3>
+<p>Cada tablero lleva su canto (nodo Tablero). Por defecto va en los <b>cantos vistos</b>: el de delante de laterales, baldas, techo y suelo; los cuatro de puertas y frentes; el de delante y los lados de la encimera; el de arriba en las cajas de cajón. Con «Los cuatro cantos», en todos. El despiece da la pieza terminada y la <b>medida de corte</b>, que descuenta el canto de 1 mm o más («L1 A2»: un canto en un lado largo y dos en los cortos). Al final, los metros de canto por grosor.</p>
+<h3>Uniones y taladros</h3>
+<p>El nodo <b>⦿ Uniones</b> busca las piezas que se tocan y las taladra. En la vista 3D los taladros se ven como círculos oscuros (casilla <b>Taladros</b>). El despiece cuenta los taladros de cada pieza y añade a los herrajes las espigas, minifix, tornillos, bisagras y soportes.</p>
+<figure><img src="img/taladros.jpg" alt="Taladros en 3D" style="max-width:600px"><figcaption>Aparador con espigas, cazoletas de bisagra y placas (modo transparente, puertas medio abiertas).</figcaption></figure>
+<h3>Optimización de corte</h3>
+<p>La pestaña <b>✂ Corte</b> coloca las piezas (a medida de corte) en tableros: uno o varios por cada material y grosor. Se elige el tamaño del tablero (2440 × 1220, 2750 × 1830…), el grueso del corte de sierra y el margen. Con <b>Respetar la veta</b>, las piezas de madera no se giran. Da el número de tableros y el aprovechamiento; con el precio de cada tablero, el coste.</p>
+<figure><img src="img/corte.jpg" alt="Optimización de corte" style="max-width:640px"><figcaption>Tableros del aparador: los números son los del despiece.</figcaption></figure>
+<ul>
+  <li><b>📄 Hojas de corte</b>: un PDF con un tablero por página, con cada pieza numerada y sus medidas.</li>
+  <li><b>📐 DXF tableros</b>: los tableros con las piezas colocadas y sus taladros, a tamaño real, para el CAM de la CNC.</li>
+  <li><b>⚙ G-code</b>: un programa ISO por tablero (en un .zip). Origen abajo a la izquierda del tablero y Z0 en la cara de arriba. Primero taladra con G81 (una broca por diámetro: T2, T3…) y después corta cada pieza por fuera con la fresa T1, en pasadas, de las pequeñas a las grandes. La trayectoria va ya compensada con el radio de la fresa (sin G41/G42) y en concordancia. Se eligen la fresa, la pasada, el sobrecorte, los avances, las revoluciones y la Z de seguridad. Los taladros de canto y los de la cara de abajo salen como comentario al final.</li>
+</ul>
+<div class="caja ojo">Comprueba siempre el programa en el simulador de G-code antes de cortar, y que las herramientas y la sujeción del tablero son las de tu máquina.</div>
+<p>Cada pieza se pone con la cara que tiene más taladros hacia arriba. En los DXF, cada taladro va en una capa con su diámetro y profundidad (<code>TALADRO_D8_P12</code>, <code>TALADRO_D35_P12.5</code>, <code>TALADRO_D4_PASANTE</code>); los de la cara de abajo llevan <code>_CARA_B</code> y los de canto, <code>CANTO_D8_P25</code>.</p>
+
+<h2 id="exportar">14. Exportar</h2>
 <table>
 <tr><th>Formato</th><th>Qué lleva</th><th>Para qué</th></tr>
 <tr><td>OBJ</td><td>Malla 3D de todas las piezas (cada pieza es un objeto, con su material), en mm, Y hacia arriba.</td><td>Blender, SketchUp, Rhino, Fusion, SolidCraft…</td></tr>
 <tr><td>OBJ con materiales (.zip)</td><td>El .obj y el .mtl con los colores.</td><td>Igual, con colores.</td></tr>
 <tr><td>STL</td><td>Malla binaria de todo el mueble, en mm.</td><td>Impresión 3D de maquetas (escala en el programa de impresión), visores 3D.</td></tr>
 <tr><td>Plano en DXF</td><td>Las vistas, cotas, textos y el cajetín, en capas (CONTORNO, OCULTAS, COTAS, TEXTO, MARCO), DXF R12. Dibujado a tamaño real: la hoja A3 sale a la escala del plano.</td><td>LibreCAD, AutoCAD, QCAD…</td></tr>
-<tr><td>Piezas en DXF</td><td>Cada pieza plana a tamaño real (1:1) como contorno cerrado, con su número y medidas, una capa por material y grosor.</td><td>CAM de la CNC, cortadora láser, optimizador de corte.</td></tr>
+<tr><td>Piezas en DXF</td><td>Cada pieza plana a medida de corte (1:1) como contorno cerrado, con su número y medidas, una capa por material y grosor, y sus taladros en capas por diámetro y profundidad.</td><td>CAM de la CNC, cortadora láser, optimizador de corte.</td></tr>
 <tr><td>Plano en PDF</td><td>Hoja 1: el plano en A3, vectorial. Hoja 2 (A4): el despiece.</td><td>Imprimir, entregar.</td></tr>
 <tr><td>Plano en SVG</td><td>El plano como imagen vectorial.</td><td>Inkscape, web.</td></tr>
-<tr><td>Despiece en CSV</td><td>La tabla del despiece (separada por punto y coma).</td><td>Excel, LibreOffice Calc, presupuestos.</td></tr>
+<tr><td>Despiece en CSV</td><td>La tabla del despiece con cantos, medidas de corte y taladros (separada por punto y coma).</td><td>Excel, LibreOffice Calc, presupuestos.</td></tr>
 <tr><td>Modelo en JSON</td><td>Las piezas calculadas con posición, medidas y material.</td><td>Otros programas.</td></tr>
 <tr><td>Imagen PNG</td><td>Lo que se ve en la vista 3D.</td><td>Presentaciones.</td></tr>
 </table>
 <p>Las exportaciones salen siempre con el mueble cerrado (sin abrir puertas ni cajones).</p>
 
-<h2 id="guardar">14. Guardar y abrir</h2>
+<h2 id="guardar">15. Guardar y abrir</h2>
 <p><b>💾 Guardar</b> descarga un archivo <code>.muebles.json</code> con los nodos, los cables y los valores: es el diseño editable. <b>📂 Abrir</b> lo vuelve a cargar. Además, el programa guarda solo el último diseño en el navegador, pero eso se pierde si se borran los datos del navegador o se cambia de ordenador.</p>
 
-<h2 id="teclas">15. Atajos de teclado</h2>
+<h2 id="teclas">16. Atajos de teclado</h2>
 <table>
 <tr><th>Tecla</th><th>Acción</th></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
@@ -261,7 +280,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td><kbd>Esc</kbd></td><td>Quitar la selección, cerrar menús y ventanas</td></tr>
 </table>
 
-<h2 id="modulos">16. Módulos</h2>
+<h2 id="modulos">17. Módulos</h2>
 <p>Un <b>módulo</b> junta varios nodos en uno, como los «clusters» de Grasshopper: por ejemplo, un «Bajo de cocina» hecho con caja, puerta y balda que se usa varias veces con anchos distintos.</p>
 <ul>
   <li><b>Hacer un módulo</b>: selecciona los nodos (marco o <kbd>Mayús</kbd>+clic) → clic derecho → <b>Agrupar en un módulo</b>, y ponle nombre. Los <b>deslizadores</b> que queden dentro pasan a ser <b>entradas</b> del módulo (con su valor); los cables que llegaban de fuera también son entradas, y los que salían, salidas. Si no salía ningún cable, la salida es el último mueble.</li>
@@ -270,14 +289,14 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El programa trae dos módulos de ejemplo: «Bajo de cocina con puerta» y «Cajonera de cocina». El ejemplo «Cocina hecha con módulos» los usa.</li>
 </ul>
 
-<h2 id="limites">17. Límites de esta versión</h2>
+<h2 id="limites">18. Límites de esta versión</h2>
 <ul>
   <li>Solo muebles de tipo caja, con piezas rectas alineadas con los ejes (y patas, pomos y tiradores). Aún no hay piezas inclinadas, curvas ni ensambles (están en Boceto a Render 3D).</li>
-  <li>No hay herrajes de unión (espigas, minifix, bisagras de cazoleta) ni mecanizados en el despiece.</li>
+  <li>Los taladros de canto no salen en el G-code (necesitan taladro horizontal).</li>
   <li>Las listas son planas (no hay «árboles de datos» como en Grasshopper).</li>
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.2 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.3 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

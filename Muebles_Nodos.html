@@ -45,7 +45,7 @@
   <div id="divisor" class="divisor" title="Arrastra para repartir el espacio"></div>
   <section id="vistas" class="vistas">
     <div class="barraVista">
-      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button></div>
+      <div id="pestanasVista" class="pestanas"><button data-v="3d" class="activo">🧊 3D</button><button data-v="plano">📐 Plano</button><button data-v="despiece">📋 Despiece</button><button data-v="corte">✂ Corte</button></div>
       <div id="herr3d" class="grupo">
         <div id="modos3d" class="segmentado">
           <button data-m="solido" class="activo" title="Sólido con aristas: rápido, para diseñar">Sólido</button>
@@ -64,6 +64,7 @@
       <div class="pie3d">
         <label title="Abre las puertas y saca los cajones (solo en la vista)">🚪 Abrir <input type="range" id="rAbrir" min="0" max="1" step="0.01" value="0"></label>
         <label class="chk"><input type="checkbox" id="cCotas3d" checked> Cotas</label>
+        <label class="chk" title="Taladros de las uniones (nodo Uniones)"><input type="checkbox" id="cTaladros3d" checked> Taladros</label>
         <span id="info3d" class="info3d"></span>
       </div>
       <div id="pista3d" class="pista3d"></div>
@@ -78,6 +79,18 @@
         <button id="bPlanoPDF">📄 PDF</button><button id="bPlanoDXF">📐 DXF</button>
       </div>
       <div id="hojaPlano" class="hojaPlano"></div>
+    </div>
+    <div id="pCorte" class="panelVista oculto">
+      <div class="herrPlano">
+        <label>Tablero <select id="cTam"></select></label>
+        <span id="cTamOtro" class="oculto"><input type="number" id="cL" value="2440" style="width:70px"> × <input type="number" id="cA" value="1220" style="width:70px"></span>
+        <label title="Lo que se come la sierra o la fresa entre pieza y pieza">Corte <input type="number" id="cKerf" value="4" min="0" step="0.5" style="width:52px"> mm</label>
+        <label title="Borde del tablero que no se usa">Margen <input type="number" id="cMargen" value="10" min="0" step="1" style="width:52px"> mm</label>
+        <label class="chk" title="Las piezas de madera no se giran, para que la veta vaya a lo largo"><input type="checkbox" id="cVeta" checked> Respetar la veta</label>
+        <span class="crece"></span>
+        <button id="bCortePDF">📄 Hojas de corte</button><button id="bCorteDXF">📐 DXF tableros</button><button id="bGcode" class="primario">⚙ G-code</button>
+      </div>
+      <div id="zonaCorte" class="tablaDespiece"></div>
     </div>
     <div id="pDesp" class="panelVista oculto">
       <div class="herrPlano"><span class="suave">Piezas iguales agrupadas</span><span class="crece"></span><button id="bDespCSV">📋 CSV</button><button id="bPiezasDXF">✂ Piezas en DXF</button></div>

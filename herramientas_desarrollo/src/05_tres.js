@@ -1,6 +1,10 @@
 /* ===================== VISTA 3D ===================== */
 let renderer, escena, camara, controles, pmrem, envSala, luzSol, luzCielo, sueloSombra, rejilla, grupoModelo, grupoCotas;
-let modo3D = 'solido', apertura = 0, verCotas3D = true, contexto3D = true;
+let modo3D = 'solido', apertura = 0, verCotas3D = true, verTaladros = true, contexto3D = true;
+const cacheGeoTal = new Map(), cacheMatTal = new Map();
+const geoTaladro = d => { if (!cacheGeoTal.has(d)) cacheGeoTal.set(d, new T.CircleGeometry(d / 2, 24)); return cacheGeoTal.get(d); };
+const COLOR_TALADRO = { espiga: '#2a2a2a', minifix: '#5b3a1a', perno: '#2a2a2a', pasoperno: '#2a2a2a', tornillo: '#1b3c6e', piloto: '#1b3c6e', cazoleta: '#444', placa: '#1b3c6e', soporte: '#6b2a6b' };
+const matTaladro = t => { if (!cacheMatTal.has(t)) cacheMatTal.set(t, new T.MeshBasicMaterial({ color: COLOR_TALADRO[t] || '#222', side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); return cacheMatTal.get(t); };
 const objPieza = new Map(); // id de pieza → { cont (para abrir), malla, aristas, p }
 
 function iniciar3D() {
@@ -151,6 +155,14 @@ function construir3D() {
     if (p.abre && p.abre.t === 'g') { cont.position.fromArray(p.abre.p); malla.position.set(cx - p.abre.p[0], cy - p.abre.p[1], cz - p.abre.p[2]); }
     else malla.position.set(cx, cy, cz);
     cont.add(malla);
+    if (verTaladros && p.taladros && p.taladros.length) { // taladros: discos oscuros sobre la cara
+      const base = p.abre && p.abre.t === 'g' ? p.abre.p : [0, 0, 0];
+      for (const h of p.taladros) {
+        const disco = new T.Mesh(geoTaladro(h.d), matTaladro(h.tipo));
+        disco.position.set(h.c[0] - h.n[0] * .4 - base[0], h.c[1] - h.n[1] * .4 - base[1], h.c[2] - h.n[2] * .4 - base[2]);
+        disco.lookAt(disco.position.clone().sub(new T.Vector3(...h.n))); disco.userData.taladro = h; cont.add(disco);
+      }
+    }
     let aristas = null;
     if (modo3D !== 'realista') {
       aristas = new T.LineSegments(new T.EdgesGeometry(g, 25), new T.LineBasicMaterial({ color: oscuro ? 0xaab4bf : 0x30343a, transparent: modo3D === 'transp', opacity: modo3D === 'transp' ? .55 : 1 }));

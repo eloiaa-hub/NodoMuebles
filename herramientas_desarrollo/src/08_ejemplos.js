@@ -44,7 +44,7 @@ const EJEMPLOS = [
       const sa = N('salida', 1040, 40); C(bs, 'piezas', sa, 'piezas');
       N('nota', 260, 330, { texto: 'Mueve los deslizadores: todo se recalcula.\nEl cable verde (Mueble) lleva las piezas y los huecos libres de nodo en nodo.' });
     }) },
-  { clave: 'comoda', nombre: 'Cómoda de tres cajones', desc: 'Nogal: tres cajones con el de abajo más alto (reparto 1.3, 1.1, 1), cajones de haya, sobre patas redondas.',
+  { clave: 'comoda', nombre: 'Cómoda de tres cajones', desc: 'Nogal: tres cajones con el de abajo más alto (reparto 1.3, 1.1, 1), cajones de haya, sobre patas redondas, con uniones de minifix.',
     g: () => grafoEjemplo('Cómoda de tres cajones', (N, C, D) => {
       const an = D('Ancho', 800, 400, 1600, 0, 0), al = D('Alto', 760, 400, 1400, 0, 70), fo = D('Fondo', 450, 300, 650, 0, 140);
       const tb = N('tablero', 0, 230, { mat: 'nogal', canto: '1' }, 'Nogal 19');
@@ -53,7 +53,8 @@ const EJEMPLOS = [
       const nu = N('numeros', 260, 450, { texto: '1.3, 1.1, 1' }, 'Reparto');
       const cj = N('cajones', 520, 20, { montaje: 'exterior', tir: 'barra', tirMat: 'laton', n: 3, hol: 3 }); C(caja, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente'); C(tc, 't', cj, 'caja'); C(nu, 'v', cj, 'reparto');
       const bs = N('base', 800, 20, { tipo: 'redondas', alto: 160, retr: 35, grueso: 38, matPata: 'tablero' }); C(cj, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1060, 40); C(bs, 'piezas', sa, 'piezas');
+      const un = N('uniones', 1060, 40, { union: 'minifix' }); C(bs, 'piezas', un, 'mueble');
+      const sa = N('salida', 1320, 40); C(un, 'piezas', sa, 'piezas');
     }) },
   { clave: 'aparador', nombre: 'Aparador: puertas y cajones', desc: 'Roble. Una división reparte el hueco (2:1); con «En huecos» cada nodo elige dónde trabaja: puertas en el 0, cajones en el 1 y una balda detrás de las puertas.',
     g: () => grafoEjemplo('Aparador', (N, C, D) => {
@@ -65,7 +66,8 @@ const EJEMPLOS = [
       const cj = N('cajones', 1040, 20, { en: '1', n: 3, tir: 'barra', tirMat: 'metal_negro' }); C(pu, 'mueble', cj, 'hueco'); C(tb, 't', cj, 'frente');
       const ba = N('baldas', 1300, 20, { en: '0', n: 1, retr: 20 }); C(cj, 'mueble', ba, 'hueco'); C(tb, 't', ba, 'tablero');
       const bs = N('base', 1560, 20, { tipo: 'metal', alto: 180, retr: 40, grueso: 22, matPata: 'metal_negro' }); C(ba, 'mueble', bs, 'mueble'); C(tb, 't', bs, 'tablero');
-      const sa = N('salida', 1820, 40); C(bs, 'piezas', sa, 'piezas');
+      const un = N('uniones', 1820, 40, { union: 'espigas' }); C(bs, 'piezas', un, 'mueble');
+      const sa = N('salida', 2080, 40); C(un, 'piezas', sa, 'piezas');
     }) },
   { clave: 'mesita', nombre: 'Mesita de noche', desc: 'Lacado verde con patas de roble: una balda parte el hueco en dos; arriba (hueco 1) un cajón y abajo queda abierto.',
     g: () => grafoEjemplo('Mesita de noche', (N, C, D) => {

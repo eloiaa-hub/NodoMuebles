@@ -45,10 +45,16 @@ const py = (codigo, ...args) => execSync(`python3 -c "${codigo.replace(/"/g, '\\
   await p.evaluate(() => __app.cambiarPestanaVista('despiece')); await p.waitForTimeout(300);
   await (await p.$('#vistas')).screenshot({ path: path.join(IMG, 'despiece.png') });
   await p.evaluate(() => __app.cambiarPestanaVista('3d'));
+  // 6b. corte y taladros
+  await p.evaluate(() => __app.cambiarPestanaVista('corte')); await p.waitForTimeout(500);
+  await (await p.$('#vistas')).screenshot({ path: path.join(IMG, 'corte.png') });
+  await p.evaluate(() => { __app.cambiarPestanaVista('3d'); __app.cambiarModo3D('transp'); __app.setApertura(.55); __app.vista3D('iso'); }); await p.waitForTimeout(600);
+  await (await p.$('#p3d')).screenshot({ path: path.join(IMG, 'taladros.png') });
+  await p.evaluate(() => { __app.cambiarModo3D('solido'); __app.setApertura(0); });
   // 7. ejemplos
   await p.click('#bEjemplos'); await p.waitForTimeout(500); await (await p.$('.modal')).screenshot({ path: path.join(IMG, 'ejemplos.png') }); await p.keyboard.press('Escape');
   await b.close();
   // a JPEG los grandes
-  for (const f of ['interfaz', 'modos3d', 'ejemplos', 'despiece']) { py("import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=86)", path.join(IMG, f + '.png'), path.join(IMG, f + '.jpg')); fs.unlinkSync(path.join(IMG, f + '.png')); }
+  for (const f of ['interfaz', 'modos3d', 'ejemplos', 'despiece', 'corte', 'taladros']) { py("import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=86)", path.join(IMG, f + '.png'), path.join(IMG, f + '.jpg')); fs.unlinkSync(path.join(IMG, f + '.png')); }
   console.log(fs.readdirSync(IMG).join(' '));
 })();

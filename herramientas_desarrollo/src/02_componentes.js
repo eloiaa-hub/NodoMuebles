@@ -36,6 +36,7 @@ function cajaDe(piezas, sinHerrajes) {
 function moverPieza(p, dx, dy, dz) {
   const q = Object.assign({}, p, { x: p.x + dx, y: p.y + dy, z: p.z + dz });
   if (p.abre && p.abre.p) q.abre = Object.assign({}, p.abre, { p: [p.abre.p[0] + dx, p.abre.p[1] + dy, p.abre.p[2] + dz] });
+  if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[0] + dx, t.c[1] + dy, t.c[2] + dz] }));
   return q;
 }
 // giro de 90° alrededor del eje vertical: (x, y, z) → (z, y, −x)
@@ -47,6 +48,7 @@ function girarPieza90(p) {
     if (a.p) a.p = g(a.p); if (a.a) a.a = g(a.a); if (a.v) a.v = g(a.v);
     q.abre = a;
   }
+  if (p.taladros) q.taladros = p.taladros.map(t => Object.assign({}, t, { c: [t.c[2], t.c[1], -t.c[0]], n: [t.n[2], t.n[1], -t.n[0]] }));
   return q;
 }
 function tirador(tipo, mat, cx, cy, zf, vertical, largo, abre) { // tirador centrado en (cx, cy) sobre la cara z = zf
@@ -127,13 +129,14 @@ comp('expresion', {
   },
 });
 comp('tablero', {
-  n: 'Tablero', cat: 'param', ico: '▭', desc: 'Material y grosor del tablero, y el canto que lleva (para el despiece).',
+  n: 'Tablero', cat: 'param', ico: '▭', desc: 'Material y grosor del tablero, y el canto que lleva: en los cantos vistos (el de delante; en puertas y frentes, los cuatro) o en los cuatro. El despiece da la medida de corte descontando el canto.',
   ent: [{ k: 'grosor', n: 'Grosor', t: 'num', def: 19 }],
   sal: [{ k: 't', n: 'Tablero', t: 'tablero' }],
   aj: [{ k: 'mat', n: 'Material', tipo: 'sel', def: 'melamina_blanca', ops: () => MAT_TABLERO.map(k => [k, MATERIALES[k].n]) },
-    { k: 'canto', n: 'Canto', tipo: 'sel', def: '1', ops: [['0', 'Sin canto'], ['0.4', '0,4 mm'], ['1', '1 mm'], ['2', '2 mm']] }],
+    { k: 'canto', n: 'Canto', tipo: 'sel', def: '1', ops: [['0', 'Sin canto'], ['0.4', '0,4 mm'], ['1', '1 mm'], ['2', '2 mm']] },
+    { k: 'donde', n: 'Cantos en', tipo: 'sel', def: 'vistos', ops: [['vistos', 'Los cantos vistos'], ['todos', 'Los cuatro cantos']] }],
   calc: (I, V, ctx) => ({
-    t: I.grosor.map(g => { if (!(g > 0)) ctx.error('El grosor tiene que ser mayor que 0'); if (g > 80) ctx.aviso('Grosor muy grande para un tablero'); return { _t: 'tablero', mat: V.mat, grosor: g, canto: V.canto }; })
+    t: I.grosor.map(g => { if (!(g > 0)) ctx.error('El grosor tiene que ser mayor que 0'); if (g > 80) ctx.aviso('Grosor muy grande para un tablero'); return { _t: 'tablero', mat: V.mat, grosor: g, canto: V.canto, todos: V.donde === 'todos' }; })
   }),
 });
 
@@ -164,7 +167,7 @@ comp('caja', {
       if (W <= 2 * t || H <= 2 * t) ctx.error('El ancho y el alto tienen que ser mayores que dos grosores de tablero (' + fmt(2 * t) + ' mm)');
       const zb = V.tras === 'clavada' ? g : 0, zi = V.tras === 'clavada' ? g : V.tras === 'ranura' ? 10 + g : 0;
       if (D <= zi + 20) ctx.error('El fondo es demasiado pequeño');
-      const ext = { canto: tb.canto };
+      const ext = { canto: tb.canto, cantoTodos: tb.todos };
       if (V.montaje === 'tapas') {
         piezas.push(pieza('Techo', 'techo', 0, H - t, zb, W, t, D - zb, tb.mat, ext), pieza('Suelo', 'suelo', 0, 0, zb, W, t, D - zb, tb.mat, ext));
         piezas.push(pieza('Lateral izquierdo', 'lateral', 0, t, zb, t, H - 2 * t, D - zb, tb.mat, ext), pieza('Lateral derecho', 'lateral', W - t, t, zb, t, H - 2 * t, D - zb, tb.mat, ext));
@@ -198,7 +201,7 @@ comp('baldas', {
       for (let k = 0; k <= n; k++) {
         huecos.push(hueco(h.x, y, h.z, h.w, tr[k], h.d, { i: h.cubre.i, d: h.cubre.d, b: k === 0 ? h.cubre.b : t / 2, a: k === n ? h.cubre.a : t / 2 }));
         y += tr[k];
-        if (k < n) { piezas.push(pieza(V.tipo === 'movil' ? 'Balda móvil' : 'Balda', 'balda', h.x + g, y, h.z, h.w - 2 * g, t, h.d - retr, tb.mat, { canto: tb.canto })); y += t; }
+        if (k < n) { piezas.push(pieza(V.tipo === 'movil' ? 'Balda móvil' : 'Balda', 'balda', h.x + g, y, h.z, h.w - 2 * g, t, h.d - retr, tb.mat, { canto: tb.canto, cantoTodos: tb.todos, movil: V.tipo === 'movil' })); y += t; }
       }
       return { piezas, huecos };
     });
@@ -220,7 +223,7 @@ comp('divisiones', {
       for (let k = 0; k <= n; k++) {
         huecos.push(hueco(x, h.y, h.z, tr[k], h.h, h.d, { a: h.cubre.a, b: h.cubre.b, i: k === 0 ? h.cubre.i : t / 2, d: k === n ? h.cubre.d : t / 2 }));
         x += tr[k];
-        if (k < n) { piezas.push(pieza('División', 'division', x, h.y, h.z, t, h.h, h.d - retr, tb.mat, { canto: tb.canto })); x += t; }
+        if (k < n) { piezas.push(pieza('División', 'division', x, h.y, h.z, t, h.h, h.d - retr, tb.mat, { canto: tb.canto, cantoTodos: tb.todos })); x += t; }
       }
       return { piezas, huecos };
     });
@@ -256,7 +259,7 @@ comp('puertas', {
         else if (o.bis === 'd') { abre = { t: 'g', p: [o.x1, 0, zpiv], a: [0, 1, 0], ang: ABRE }; if (hojas.length > 1) nom = 'Puerta derecha'; }
         else if (o.bis === 'arriba') { abre = { t: 'g', p: [0, m.y1, zpiv], a: [1, 0, 0], ang: -ABRE }; nom = 'Puerta abatible'; }
         else { abre = { t: 'g', p: [0, m.y0, zpiv], a: [1, 0, 0], ang: Math.PI / 2 }; nom = 'Puerta abatible'; }
-        piezas.push(pieza(nom, 'puerta', o.x0, m.y0, m.z0, o.x1 - o.x0, H_, t, tb.mat, { canto: tb.canto, abre }));
+        piezas.push(pieza(nom, 'puerta', o.x0, m.y0, m.z0, o.x1 - o.x0, H_, t, tb.mat, { canto: tb.canto, cantoTodos: tb.todos, abre }));
         const W_ = o.x1 - o.x0;
         if (o.bis === 'i' || o.bis === 'd') piezas.push(...tirador(V.tir, V.tirMat, o.bis === 'i' ? o.x1 - 40 : o.x0 + 40, m.y0 + H_ / 2, zf, true, Math.min(160, H_ - 80), abre));
         else piezas.push(...tirador(V.tir, V.tirMat, (o.x0 + o.x1) / 2, o.bis === 'arriba' ? m.y0 + 40 : m.y1 - 40, zf, false, Math.min(160, W_ - 80), abre));
@@ -277,7 +280,7 @@ comp('cajones', {
     return enHuecos(I, ctx, [I.n, I.frente, I.hol], (h, n, tf, g) => {
       const piezas = [];
       n = Math.max(1, Math.round(n));
-      const tcj = I.caja[0] || { mat: tf.mat, grosor: 16, canto: tf.canto }, tc = tcj.grosor, fg = 8, gl = +V.guia, t = tf.grosor;
+      const tcj = I.caja[0] || { mat: tf.mat, grosor: 16, canto: tf.canto, cantoTodos: tf.todos }, tc = tcj.grosor, fg = 8, gl = +V.guia, t = tf.grosor;
       const m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zcaja = V.montaje === 'interior' ? m.z0 : h.z + h.d;
       const alturas = repartir(m.y1 - m.y0 - (n - 1) * g, n, I.reparto);
       let L = zcaja - h.z - 10; if (L >= 250) L = Math.floor(L / 50) * 50;
@@ -292,12 +295,12 @@ comp('cajones', {
         let hc = clamp(sy1 - sy0 - 40, 40, 250); if (by + fg + hc > sy1 - 6) hc = sy1 - 6 - by - fg;
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');
         const nm = n > 1 ? ' ' + (k + 1) : '', z0 = zcaja - L;
-        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, { canto: tf.canto, abre }));
-        piezas.push(pieza('Fondo de cajón' + nm, 'cajon', bx0, by, z0, bx1 - bx0, fg, L, tcj.mat, { canto: '0', abre }));
-        piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx0, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, abre }));
-        piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, abre }));
-        piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, abre }));
-        piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, abre }));
+        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, { canto: tf.canto, cantoTodos: tf.todos, abre }));
+        piezas.push(pieza('Fondo de cajón' + nm, 'fondocajon', bx0, by, z0, bx1 - bx0, fg, L, tcj.mat, { canto: '0', abre }));
+        piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx0, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
+        piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
+        piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
+        piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf, false, Math.min(160, m.x1 - m.x0 - 80), abre));
       }
       return { piezas, huecos: [] }; // el hueco queda ocupado por los cajones
@@ -319,7 +322,7 @@ comp('base', {
     if (V.tipo === 'zocalo') {
       const zf = b.z1 - r;
       if (zf - b.z0 < 3 * t) ctx.error('El retranqueo es demasiado grande');
-      out.push(pieza('Zócalo frontal', 'zocalo', b.x0, 0, zf - t, b.x1 - b.x0, A, t, tb.mat, { canto: tb.canto }));
+      out.push(pieza('Zócalo frontal', 'zocalo', b.x0, 0, zf - t, b.x1 - b.x0, A, t, tb.mat, { canto: tb.canto, cantoTodos: tb.todos }));
       out.push(pieza('Zócalo trasero', 'zocalo', b.x0, 0, b.z0, b.x1 - b.x0, A, t, tb.mat, { canto: '0' }));
       out.push(pieza('Zócalo lateral', 'zocalo', b.x0, 0, b.z0 + t, t, A, zf - b.z0 - 2 * t, tb.mat, { canto: '0' }));
       out.push(pieza('Zócalo lateral', 'zocalo', b.x1 - t, 0, b.z0 + t, t, A, zf - b.z0 - 2 * t, tb.mat, { canto: '0' }));
@@ -342,7 +345,7 @@ comp('encimera', {
     const P = I.mueble, b = cajaDe(P, true), tb = I.tablero[0];
     if (!b) return { piezas: [] };
     const vf = I.vf[0], vl = I.vl[0], vt = I.vt[0];
-    return { piezas: P.concat([pieza('Encimera', 'encimera', b.x0 - vl, b.y1, b.z0 - vt, b.x1 - b.x0 + 2 * vl, tb.grosor, b.z1 - b.z0 + vf + vt, tb.mat, { canto: tb.canto })]) };
+    return { piezas: P.concat([pieza('Encimera', 'encimera', b.x0 - vl, b.y1, b.z0 - vt, b.x1 - b.x0 + 2 * vl, tb.grosor, b.z1 - b.z0 + vf + vt, tb.mat, { canto: tb.canto, cantoTodos: tb.todos })]) };
   },
 });
 

@@ -114,6 +114,34 @@ prueba('mueble en cadena: «En huecos», módulos (agrupar, desagrupar, bibliote
   cierto(await p.evaluate(h0 => document.querySelector('.tipo-cajones').offsetHeight < h0 * .7, h0), 'plegar no reduce los nodos');
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('fabricación: cantos y corte, uniones, optimización de corte y G-code', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const r = await p.evaluate(() => {
+    const M = __app.MODELO(), pu = M.find(x => x.rol === 'puerta'), la = M.find(x => x.rol === 'lateral'), c = {};
+    M.forEach(x => (x.taladros || []).forEach(t => c[t.tipo] = (c[t.tipo] || 0) + 1));
+    return { pu: __app.medidasCorte(pu), la: __app.medidasCorte(la), c };
+  });
+  cierto(r.pu.cantos.L === 2 && r.pu.cantos.A === 2 && Math.abs(r.pu.largo - (717 - 2)) < .01, 'puerta: cantos y corte ' + JSON.stringify(r.pu));
+  cierto(r.la.cantos.L === 1 && r.la.cantos.A === 0 && Math.abs(r.la.ancho - 445) < .01, 'lateral: canto delantero ' + JSON.stringify(r.la));
+  cierto(r.c.espiga > 20 && r.c.espiga % 2 === 0 && r.c.cazoleta === 4 && r.c.placa === 8, 'taladros: ' + JSON.stringify(r.c));
+  // optimización: todas las piezas colocadas, dentro del tablero y sin solaparse
+  const o = await p.evaluate(() => { const R = __app.optimizarCorte(__app.MODELO()), O = __app.OPC_CORTE; let n = 0, malas = 0, fuera = 0;
+    for (const g of R) { fuera += g.fuera.length; for (const H of g.hojas) { const P = H.piezas; n += P.length;
+      for (const q of P) if (q.x < O.margen - .01 || q.y < O.margen - .01 || q.x + q.cw > O.L - O.margen + .01 || q.y + q.ch > O.A - O.margen + .01) malas++;
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i], b = P[j]; if (a.x < b.x + b.cw + O.corte - .01 && b.x < a.x + a.cw + O.corte - .01 && a.y < b.y + b.ch + O.corte - .01 && b.y < a.y + a.ch + O.corte - .01) malas++; } } }
+    const tot = __app.despiece().filas.filter(f => !f.cil).reduce((a, f) => a + f.n, 0); return { n, tot, malas, fuera }; });
+  cierto(o.n === o.tot && !o.malas && !o.fuera, 'optimización: ' + JSON.stringify(o));
+  const gc = await p.evaluate(() => __app.programasGcode());
+  cierto(gc.length >= 2 && gc.every(a => /\nM30\r?\n%/.test(a.datos) && /T1 M6/.test(a.datos)), 'G-code');
+  cierto(/G81 X[\d.]+ Y[\d.]+ Z-12 R2/.test(gc[0].datos), 'G-code sin taladros G81');
+  // el DXF de piezas lleva los taladros en sus capas
+  const f = await bajar(p, () => p.evaluate(() => __app.exportar('dxfpiezas')));
+  const dxf = fs.readFileSync(f, 'latin1');
+  cierto(/\r\nTALADRO_D8_P12\r\n/.test(dxf) && /\r\nTALADRO_D35_P12\.5\r\n/.test(dxf) && /\r\nPOLYLINE\r\n/.test(dxf), 'DXF de piezas sin capas de taladros');
+  await p.evaluate(() => __app.cambiarPestanaVista('corte')); await p.waitForTimeout(200);
+  cierto(await p.$$eval('.hojaCorte', l => l.length) >= 4, 'la pestaña Corte no dibuja los tableros');
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('guardar y abrir: el mismo mueble', async ctx => {
   const p = await abrir(ctx, 'aparador');
   const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));
