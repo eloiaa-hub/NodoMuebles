@@ -63,11 +63,13 @@
       </div>
       <div class="pie3d">
         <label title="Abre las puertas y saca los cajones (solo en la vista)">🚪 Abrir <input type="range" id="rAbrir" min="0" max="1" step="0.01" value="0"></label>
+        <label title="Montaje paso a paso: 0 = todo el mueble">🔧 Montaje <input type="range" id="rPaso" min="0" max="0" step="1" value="0"></label>
         <label class="chk"><input type="checkbox" id="cCotas3d" checked> Cotas</label>
         <label class="chk" title="Taladros de las uniones (nodo Uniones)"><input type="checkbox" id="cTaladros3d" checked> Taladros</label>
         <span id="info3d" class="info3d"></span>
       </div>
       <div id="pista3d" class="pista3d"></div>
+      <div id="txtPaso" class="txtPaso"></div>
     </div>
     <div id="pPlano" class="panelVista oculto">
       <div class="herrPlano">

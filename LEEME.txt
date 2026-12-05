@@ -1,4 +1,4 @@
-MUEBLES POR NODOS (versión 0.7.1, de prueba) · Por Eloi A.A.
+MUEBLES POR NODOS (versión 0.8, de prueba) · Por Eloi A.A.
 =========================================================
 
 Diseño paramétrico de muebles (de caja y de bastidor) con nodos, al estilo de Grasshopper:
@@ -11,7 +11,8 @@ internet; la carpeta «assets» tiene que estar al lado.
 Manual: ayuda/manual.html y ayuda/manual.pdf
 
 Exporta: diseño editable (.muebles.json), STEP, OBJ, OBJ+MTL (zip), STL, plano en DXF,
-piezas en DXF a tamaño real (CNC/láser), plano en PDF con despiece, SVG, CSV y PNG.
+piezas en DXF a tamaño real (CNC/láser), plano en PDF con despiece,
+instrucciones de montaje en PDF, SVG, CSV y PNG.
 
 Para programar (herramientas_desarrollo):
   - El código está en herramientas_desarrollo/src/0*.js. Después de cambiarlo:

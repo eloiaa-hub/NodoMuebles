@@ -162,6 +162,24 @@ prueba('plano: sección rayada, perspectiva, hoja y escala a mano, hojas de piez
   cierto(/Techo/.test(t) && /1500/.test(t), 'hoja de piezas del PDF: ' + t.slice(0, 120));
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('montaje: pasos en orden, PDF con imágenes y paso a paso en 3D', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const r = await p.evaluate(() => __app.pasosMontaje().map(s => ({ t: s.nodo && s.nodo.tipo, n: s.piezas.length, h: s.lHerrajes.join() })));
+  const tipos = r.map(s => s.t), i = k => tipos.indexOf(k);
+  cierto(i('caja') === 0 && i('puertas') > i('caja') && (i('base') < 0 || i('base') > i('caja')), 'orden de los pasos: ' + tipos);
+  cierto(r.reduce((a, s) => a + s.n, 0) === await p.evaluate(() => __app.MODELO().length), 'faltan piezas en los pasos');
+  const f = await bajar(p, () => p.evaluate(() => __app.exportarMontaje()));
+  const pdfjs = await require('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(f)) }).promise;
+  cierto(doc.numPages === 1 + Math.ceil(r.length / 4), 'páginas: ' + doc.numPages);
+  const t = (await (await doc.getPage(2)).getTextContent()).items.map(i => i.str).join(' ');
+  cierto(/Paso 1/.test(t) && /Herrajes/.test(t), 'texto del PDF: ' + t.slice(0, 150));
+  cierto((fs.readFileSync(f, 'latin1').match(/\/Subtype \/Image/g) || []).length === r.length + 1, 'imágenes de los pasos');
+  await p.fill('#rPaso', '1'); await p.dispatchEvent('#rPaso', 'input'); await p.waitForTimeout(100);
+  const v = await p.evaluate(() => document.querySelector('#txtPaso').textContent);
+  cierto(/^Paso 1 de/.test(v), 'texto del paso en 3D: ' + v);
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));

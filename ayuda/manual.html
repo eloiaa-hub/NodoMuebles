@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.7.1 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.8 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -217,6 +217,9 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li><b>Realista</b>: maderas escaneadas (con su veta y su relieve), luz de estudio y sombras. La veta va a lo largo de la medida mayor de cada pieza.</li>
 </ul>
 <p>Girar: arrastrar con el botón izquierdo. Mover: con el derecho. Acercar: rueda. Botones ¾, Frente, Lado, Arriba y ⤢ (encuadrar). <b>🚪 Abrir</b> abre las puertas y saca los cajones (solo en la vista). <b>Cotas</b> muestra el ancho, el alto y el fondo totales.</p>
+<h3>Montaje paso a paso</h3>
+<p>La barra <b>🔧 Montaje</b> enseña el mueble como se monta: en 0 se ve entero; en 1, solo el primer paso; en 2, los dos primeros… Arriba sale lo que se monta en ese paso (piezas con su número del despiece y herrajes) y en el lienzo se selecciona su nodo. Los pasos salen de los nodos: primero la caja (o la mesa o la silla), luego divisiones y baldas, la base, la encimera, los cajones y al final las puertas.</p>
+<p><b>⇩ Exportar → 📘 Instrucciones de montaje</b> hace un PDF para el cliente o el taller: una portada con el mueble y todos los herrajes, y luego cuatro pasos por hoja, cada uno con su dibujo (lo ya montado en gris y lo nuevo en color), sus piezas, sus herrajes y un consejo. Las espigas se cuentan en el paso en el que se juntan sus dos piezas.</p>
 <p>Al seleccionar un nodo, sus piezas se ven <b>en verde</b>. Al revés: un clic en una pieza selecciona el nodo que la ha creado y el lienzo lo muestra. Al pasar el ratón por una pieza se ve su nombre, medidas y material.</p>
 
 <h2 id="foto">11. Render fotorrealista</h2>
@@ -280,6 +283,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>Plano en DXF</td><td>Las vistas, cotas, textos y el cajetín, en capas (CONTORNO, OCULTAS, COTAS, TEXTO, MARCO), DXF R12. Dibujado a tamaño real: la hoja A3 sale a la escala del plano.</td><td>LibreCAD, AutoCAD, QCAD…</td></tr>
 <tr><td>Piezas en DXF</td><td>Cada pieza plana a medida de corte (1:1) como contorno cerrado, con su número y medidas, una capa por material y grosor, y sus taladros en capas por diámetro y profundidad.</td><td>CAM de la CNC, cortadora láser, optimizador de corte.</td></tr>
 <tr><td>Plano en PDF</td><td>Hoja 1: el plano (vectorial, con la perspectiva). Hoja 2 (A4 apaisado): el despiece. Después, las hojas de piezas.</td><td>Imprimir, entregar.</td></tr>
+<tr><td>Instrucciones de montaje (PDF)</td><td>Portada con el mueble y la lista de herrajes; después los pasos con dibujo, piezas, herrajes y consejo.</td><td>Entregar con el mueble en kit, o para el taller.</td></tr>
 <tr><td>Plano en SVG</td><td>El plano como imagen vectorial.</td><td>Inkscape, web.</td></tr>
 <tr><td>Despiece en CSV</td><td>La tabla del despiece con cantos, medidas de corte y taladros (separada por punto y coma).</td><td>Excel, LibreOffice Calc, presupuestos.</td></tr>
 <tr><td>Modelo en JSON</td><td>Las piezas calculadas con posición, medidas y material.</td><td>Otros programas.</td></tr>
@@ -322,6 +326,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.7.1 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.8 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

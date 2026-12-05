@@ -224,3 +224,4 @@ img.render,canvas.render{max-width:100%;border-radius:6px;display:block;margin:a
 .revision .ic{font-size:16px;line-height:18px}.revision li.error .ic{color:#c0392b}.revision li.aviso .ic{color:#e08e0b}
 .revision li div{flex:1}.revision small{display:block;color:var(--suave);margin-top:2px}
 p.ok{color:#2c8c46;font-weight:600;padding:12px 0}
+.txtPaso{position:absolute;left:10px;right:10px;top:10px;display:none;background:var(--panel);border:1px solid var(--borde);border-radius:6px;padding:5px 9px;font-size:12px;box-shadow:var(--sombra);pointer-events:none}
