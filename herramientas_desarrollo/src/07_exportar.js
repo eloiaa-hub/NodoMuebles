@@ -83,17 +83,19 @@ function textoDXF(ents, capasExtra, soloCapas) {
   const capas = soloCapas ? Object.assign({}, capasExtra) : Object.assign({}, CAPAS, capasExtra || {});
   w(0, 'SECTION'); w(2, 'HEADER'); w(9, '$ACADVER'); w(1, 'AC1009'); w(9, '$DWGCODEPAGE'); w(3, 'ANSI_1252'); w(9, '$INSUNITS'); w(70, 4); w(9, '$MEASUREMENT'); w(70, 1); w(0, 'ENDSEC');
   w(0, 'SECTION'); w(2, 'TABLES');
-  w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 2);
+  w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 3);
   w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Continua'); w(72, 65); w(73, 0); w(40, 0);
   w(0, 'LTYPE'); w(2, 'OCULTA'); w(70, 0); w(3, 'Oculta __ __ __'); w(72, 65); w(73, 2); w(40, 9); w(49, 6); w(49, -3);
+  w(0, 'LTYPE'); w(2, 'EJES'); w(70, 0); w(3, 'Ejes ____ . ____ .'); w(72, 65); w(73, 4); w(40, 22); w(49, 14); w(49, -3); w(49, 2); w(49, -3);
   w(0, 'ENDTAB');
   w(0, 'TABLE'); w(2, 'LAYER'); w(70, Object.keys(capas).length);
-  for (const [k, c] of Object.entries(capas)) { w(0, 'LAYER'); w(2, k); w(70, 0); w(62, c.aci || 7); w(6, c.lt ? 'OCULTA' : 'CONTINUOUS'); }
+  for (const [k, c] of Object.entries(capas)) { w(0, 'LAYER'); w(2, k); w(70, 0); w(62, c.aci || 7); w(6, c.lt || 'CONTINUOUS'); }
   w(0, 'ENDTAB');
   w(0, 'TABLE'); w(2, 'STYLE'); w(70, 1); w(0, 'STYLE'); w(2, 'STANDARD'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arial.ttf'); w(4, ''); w(0, 'ENDTAB');
   w(0, 'ENDSEC');
   w(0, 'SECTION'); w(2, 'ENTITIES');
   for (const e of ents) {
+    if (e.t === 'I') continue;
     if (e.t === 'L') { w(0, 'LINE'); w(8, e.capa); w(10, n(e.a[0])); w(20, n(e.a[1])); w(30, 0); w(11, n(e.b[0])); w(21, n(e.b[1])); w(31, 0); }
     else if (e.t === 'P') { w(0, 'POLYLINE'); w(8, e.capa); w(66, 1); w(10, 0); w(20, 0); w(30, 0); w(70, 1); for (const v of e.pts) { w(0, 'VERTEX'); w(8, e.capa); w(10, n(v[0])); w(20, n(v[1])); w(30, 0); } w(0, 'SEQEND'); w(8, e.capa); }
     else if (e.t === 'C') { w(0, 'CIRCLE'); w(8, e.capa); w(10, n(e.c[0])); w(20, n(e.c[1])); w(30, 0); w(40, n(e.r)); }
@@ -149,7 +151,11 @@ function pdfDocumento(paginas) { // paginas: [{w, h (mm), C (contenido PDF)}]
   const mm = 72 / 25.4, n = v => (+v).toFixed(3).replace(/\.?0+$/, '') || '0';
   const fR = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), fB = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const padre = add(''), ids = [];
-  for (const p of paginas) { const c = add('<< /Length ' + p.C.length + ' >>\nstream\n' + p.C + 'endstream'); ids.push(add(`<< /Type /Page /Parent ${padre} 0 R /MediaBox [0 0 ${n(p.w * mm)} ${n(p.h * mm)}] /Contents ${c} 0 R /Resources << /Font << /F1 ${fR} 0 R /F2 ${fB} 0 R >> >> >>`)); }
+  for (const p of paginas) {
+    const xo = (p.imagenes || []).map(im => { const b = atob(im.src.split(',')[1]); return `/${im.nombre} ${add(`<< /Type /XObject /Subtype /Image /Width ${im.wpx} /Height ${im.hpx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${b.length} >>\nstream\n${b}\nendstream`)} 0 R`; });
+    const c = add('<< /Length ' + p.C.length + ' >>\nstream\n' + p.C + 'endstream');
+    ids.push(add(`<< /Type /Page /Parent ${padre} 0 R /MediaBox [0 0 ${n(p.w * mm)} ${n(p.h * mm)}] /Contents ${c} 0 R /Resources << /Font << /F1 ${fR} 0 R /F2 ${fB} 0 R >>${xo.length ? ' /XObject << ' + xo.join(' ') + ' >>' : ''} >> >>`));
+  }
   objs[padre - 1] = `<< /Type /Pages /Kids [${ids.map(i => i + ' 0 R').join(' ')}] /Count ${ids.length} >>`;
   const cat = add(`<< /Type /Catalog /Pages ${padre} 0 R >>`), info = add(`<< /Title (${latin1PDF(G.nombre || 'Mueble')}) /Producer (Muebles por Nodos) >>`);
   let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const xr = [];
@@ -165,13 +171,14 @@ function pdfTexto(s, x, y, h, al, rot, bold) { // x, y en puntos; h = altura de 
   const mm = 72 / 25.4, fs = h * mm / .718, w = medidor(s, bold) * fs, ox = al === 'c' ? -w / 2 : al === 'd' ? -w : 0, r = (rot || 0) * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), n = v => (+v).toFixed(3);
   return `BT /${bold ? 'F2' : 'F1'} ${n(fs)} Tf ${n(co)} ${n(si)} ${n(-si)} ${n(co)} ${n(x + co * ox)} ${n(y + si * ox)} Tm (${latin1PDF(s)}) Tj ET\n`;
 }
-function contenidoPlanoPDF(pl) {
+function contenidoPlanoPDF(pl, imagenes) {
   const mm = 72 / 25.4, k = mm / pl.esc, n = v => (+v).toFixed(3), hex = h => [1, 3, 5].map(i => (parseInt(h.substr(i, 2), 16) / 255).toFixed(3)).join(' ');
   let C = '1 J 1 j\n';
-  const porCapa = {}; for (const e of pl.ents) (porCapa[e.capa] = porCapa[e.capa] || []).push(e);
+  for (const e of pl.ents) if (e.t === 'I' && imagenes) { const nm = 'Im' + (imagenes.length + 1); imagenes.push({ nombre: nm, src: e.src, wpx: e.wpx, hpx: e.hpx }); C += `q ${n(e.w * k)} 0 0 ${n(e.h * k)} ${n(e.p[0] * k)} ${n(e.p[1] * k)} cm /${nm} Do Q\n`; }
+  const porCapa = {}; for (const e of pl.ents) if (e.t !== 'I') (porCapa[e.capa] = porCapa[e.capa] || []).push(e);
   for (const [capa, l] of Object.entries(porCapa)) {
     const c = CAPAS[capa] || CAPAS.FINO;
-    C += `${hex(c.col)} RG ${hex(c.col)} rg ${n(c.lw * mm)} w ${c.lt ? `[${n(2 * mm)} ${n(1.2 * mm)}] 0 d` : '[] 0 d'}\n`;
+    C += `${hex(c.col)} RG ${hex(c.col)} rg ${n(c.lw * mm)} w ${c.lt === 'OCULTA' ? `[${n(2 * mm)} ${n(1.2 * mm)}] 0 d` : c.lt === 'EJES' ? `[${n(6 * mm)} ${n(1.5 * mm)} ${n(1 * mm)} ${n(1.5 * mm)}] 0 d` : '[] 0 d'}\n`;
     for (const e of l) {
       if (e.t === 'L') C += `${n(e.a[0] * k)} ${n(e.a[1] * k)} m ${n(e.b[0] * k)} ${n(e.b[1] * k)} l S\n`;
       else if (e.t === 'C') { const cx = e.c[0] * k, cy = e.c[1] * k, r = e.r * k, q = r * .5523; C += `${n(cx + r)} ${n(cy)} m ${n(cx + r)} ${n(cy + q)} ${n(cx + q)} ${n(cy + r)} ${n(cx)} ${n(cy + r)} c ${n(cx - q)} ${n(cy + r)} ${n(cx - r)} ${n(cy + q)} ${n(cx - r)} ${n(cy)} c ${n(cx - r)} ${n(cy - q)} ${n(cx - q)} ${n(cy - r)} ${n(cx)} ${n(cy - r)} c ${n(cx + q)} ${n(cy - r)} ${n(cx + r)} ${n(cy - q)} ${n(cx + r)} ${n(cy)} c S\n`; }
@@ -207,9 +214,11 @@ function contenidoDespiecePDF(d) {
 }
 function exportarPDF() {
   const pl = generarPlano(MODELO); if (!pl) return aviso('No hay ningún mueble');
-  const pags = [{ w: HOJA.w, h: HOJA.h, C: contenidoPlanoPDF(pl) }].concat(contenidoDespiecePDF(despiece()));
+  const imgs = [], pags = [{ w: pl.hoja.w, h: pl.hoja.h, C: contenidoPlanoPDF(pl, imgs), imagenes: imgs }].concat(contenidoDespiecePDF(despiece()));
+  const hp = OPC_PLANO.hojasPiezas ? hojasPiezas(MODELO) : [];
+  for (const h of hp) pags.push({ w: h.hoja.w, h: h.hoja.h, C: contenidoPlanoPDF(h) });
   descargar(nombreArchivo() + '_plano.pdf', pdfDocumento(pags), 'application/pdf');
-  aviso('PDF: plano en A3 a escala 1:' + pl.esc + ' y despiece en A4');
+  aviso(`PDF: plano en ${OPC_PLANO.hoja} a escala 1:${String(pl.esc).replace('.', ',')}, despiece${hp.length ? ' y ' + hp.length + ' hoja' + (hp.length > 1 ? 's' : '') + ' de piezas' : ''}`);
 }
 function exportarCSV() {
   const d = despiece(); if (!d.filas.length) return aviso('No hay piezas');
@@ -229,7 +238,7 @@ function exportar(tipo) {
     case 'dxf': return exportarDXFPlano();
     case 'dxfpiezas': return exportarDXFPiezas();
     case 'pdf': return exportarPDF();
-    case 'svg': { const pl = generarPlano(MODELO); return descargar(nombreArchivo() + '_plano.svg', svgDeEntidades(pl.ents, pl.esc), 'image/svg+xml'); }
+    case 'svg': { const pl = generarPlano(MODELO); return descargar(nombreArchivo() + '_plano.svg', svgDeEntidades(pl.ents, pl.esc, pl.hoja), 'image/svg+xml'); }
     case 'csv': return exportarCSV();
     case 'png': { if (!contexto3D) return; renderer.render(escena, camara); $('#c3d').toBlob(b => descargar(nombreArchivo() + '_3d.png', b), 'image/png'); return; }
   }

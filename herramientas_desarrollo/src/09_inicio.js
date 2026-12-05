@@ -1,6 +1,11 @@
 /* ===================== ARRANQUE Y BARRA DE HERRAMIENTAS ===================== */
 let pestanaVista = '3d';
-function todoCambiado() { recalcular(); construirLienzo(); pintarOpcionesCorte(); actualizarVistas(); }
+function todoCambiado() { recalcular(); construirLienzo(); pintarOpcionesCorte(); pintarOpcionesPlano(); actualizarVistas(); }
+function pintarOpcionesPlano() {
+  if (G.plano) Object.assign(OPC_PLANO, G.plano, { verHojas: OPC_PLANO.verHojas });
+  $('#sHoja').value = OPC_PLANO.hoja; $('#sEscala').value = OPC_PLANO.escala; $('#cSeccion').checked = OPC_PLANO.seccion; $('#xSeccion').value = OPC_PLANO.xSeccion ?? '';
+  $('#cPersp').checked = OPC_PLANO.perspectiva; $('#cHojasPdf').checked = OPC_PLANO.hojasPiezas; $('#cOcultas').checked = OPC_PLANO.ocultas; $('#cCotas').checked = OPC_PLANO.cotas; $('#cCadenas').checked = OPC_PLANO.cadenas;
+}
 function cambioValores() { recalcular(); actualizarNodos(); pintarCables(); actualizarVistas(); }
 let tPlano = 0;
 function actualizarVistas() {
@@ -80,6 +85,14 @@ function iniciarBarra() {
   $('#rAbrir').oninput = e => { apertura = +e.target.value; aplicarApertura(); };
   $('#cCotas3d').onchange = e => { verCotas3D = e.target.checked; cotas3D(); render3D(); };
   $('#cTaladros3d').onchange = e => { verTaladros = e.target.checked; construir3D(); };
+  const plano = () => { G.plano = Object.assign({}, OPC_PLANO); guardarLocalPronto(); pintarPlano(); };
+  $$('#verHojas button').forEach(b => b.onclick = () => { OPC_PLANO.verHojas = b.dataset.h; $$('#verHojas button').forEach(x => x.classList.toggle('activo', x === b)); pintarPlano(); });
+  $('#sHoja').onchange = e => { OPC_PLANO.hoja = e.target.value; plano(); };
+  $('#sEscala').onchange = e => { OPC_PLANO.escala = e.target.value; plano(); };
+  $('#cSeccion').onchange = e => { OPC_PLANO.seccion = e.target.checked; plano(); };
+  $('#xSeccion').onchange = e => { OPC_PLANO.xSeccion = e.target.value; plano(); };
+  $('#cPersp').onchange = e => { OPC_PLANO.perspectiva = e.target.checked; plano(); };
+  $('#cHojasPdf').onchange = e => { OPC_PLANO.hojasPiezas = e.target.checked; plano(); };
   $('#cOcultas').onchange = e => { OPC_PLANO.ocultas = e.target.checked; pintarPlano(); };
   $('#cCotas').onchange = e => { OPC_PLANO.cotas = e.target.checked; pintarPlano(); };
   $('#cCadenas').onchange = e => { OPC_PLANO.cadenas = e.target.checked; pintarPlano(); };
@@ -94,7 +107,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

@@ -142,6 +142,26 @@ prueba('fabricación: cantos y corte, uniones, optimización de corte y G-code',
   cierto(await p.$$eval('.hojaCorte', l => l.length) >= 4, 'la pestaña Corte no dibuja los tableros');
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('plano: sección rayada, perspectiva, hoja y escala a mano, hojas de piezas', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const r = await p.evaluate(() => { const pl = __app.generarPlano(); return { ray: pl.ents.filter(e => e.capa === 'RAYADO').length, img: pl.ents.filter(e => e.t === 'I').length, sec: pl.ents.some(e => e.s === 'SECCIÓN A-A'), esc: pl.esc, hoja: pl.hoja.w }; });
+  cierto(r.ray > 20 && r.sec, 'sin sección rayada: ' + JSON.stringify(r));
+  cierto(r.img === 1, 'sin perspectiva en el plano');
+  await p.evaluate(() => __app.cambiarPestanaVista('plano'));
+  await p.selectOption('#sHoja', 'A2'); await p.selectOption('#sEscala', '5'); await p.waitForTimeout(150);
+  const r2 = await p.evaluate(() => { const pl = __app.generarPlano(); return { esc: pl.esc, hoja: pl.hoja.w, noCabe: pl.noCabe, guardado: __app.G().plano && __app.G().plano.hoja }; });
+  cierto(r2.esc === 5 && r2.hoja === 594 && r2.guardado === 'A2', 'hoja y escala: ' + JSON.stringify(r2));
+  await p.click('#verHojas [data-h="piezas"]'); await p.waitForTimeout(200);
+  const nh = await p.$$eval('#hojaPlano svg', l => l.length);
+  cierto(nh === await p.evaluate(() => __app.hojasPiezas().length) && nh >= 3, 'hojas de piezas: ' + nh);
+  const f = await bajar(p, () => p.evaluate(() => __app.exportar('pdf')));
+  const pdfjs = await require('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(f)) }).promise;
+  cierto(doc.numPages === 2 + nh, 'páginas del PDF: ' + doc.numPages);
+  const t = (await (await doc.getPage(3)).getTextContent()).items.map(i => i.str).join(' ');
+  cierto(/Techo/.test(t) && /1500/.test(t), 'hoja de piezas del PDF: ' + t.slice(0, 120));
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('guardar y abrir: el mismo mueble', async ctx => {
   const p = await abrir(ctx, 'aparador');
   const antes = await p.evaluate(() => JSON.stringify(__app.MODELO().map(x => [x.nombre, x.x, x.y, x.z, x.w, x.h, x.d])));
@@ -169,7 +189,7 @@ prueba('exportar: OBJ, OBJ+MTL (zip), STL, DXF, PDF, CSV y SVG válidos', async 
   const pdf = await bajar(p, () => p.evaluate(() => __app.exportar('pdf')));
   const pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await (await pdfjs).getDocument({ data: new Uint8Array(fs.readFileSync(pdf)) }).promise;
-  cierto(doc.numPages === 2, 'PDF: páginas ' + doc.numPages);
+  cierto(doc.numPages >= 3, 'PDF: páginas ' + doc.numPages);
   const t1 = (await (await doc.getPage(1)).getTextContent()).items.map(i => i.str).join(' '), t2 = (await (await doc.getPage(2)).getTextContent()).items.map(i => i.str).join(' ');
   cierto(/ALZADO/.test(t1) && /Cómoda/.test(t1) && /DESPIECE/.test(t2) && /Frente de cajón/.test(t2), 'PDF: textos');
   const csv = fs.readFileSync(await bajar(p, () => p.evaluate(() => __app.exportar('csv'))), 'utf8');

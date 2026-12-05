@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.3';
+const VERSION = '0.4';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -1771,10 +1771,12 @@ async function renderFoto(W, H, N, fondo, abre) {
 const CAPAS = {
   CONTORNO: { lw: .5, col: '#111111', aci: 7 }, OCULTAS: { lw: .25, col: '#7a7f86', aci: 8, lt: 'OCULTA' }, COTAS: { lw: .18, col: '#1f5fae', aci: 5 },
   TEXTO: { lw: .25, col: '#111111', aci: 7 }, MARCO: { lw: .5, col: '#111111', aci: 7 }, FINO: { lw: .18, col: '#111111', aci: 7 },
+  RAYADO: { lw: .13, col: '#333333', aci: 8 }, EJES: { lw: .25, col: '#b03030', aci: 1, lt: 'EJES' }, CORTE: { lw: .5, col: '#b03030', aci: 1 },
+  CANTO: { lw: .9, col: '#d07a10', aci: 30 }, TALADRO: { lw: .3, col: '#c01818', aci: 1 },
 };
-const OPC_PLANO = { ocultas: true, cotas: true, cadenas: true };
+const OPC_PLANO = { ocultas: true, cotas: true, cadenas: true, hoja: 'A3', escala: 'auto', seccion: true, xSeccion: '', perspectiva: true, verHojas: 'conjunto', hojasPiezas: true };
 const ESCALAS = [1, 2, 2.5, 5, 10, 15, 20, 25, 50, 100];
-const HOJA = { w: 420, h: 297 };
+const HOJAS = { A4: { w: 297, h: 210 }, A3: { w: 420, h: 297 }, A2: { w: 594, h: 420 }, A1: { w: 841, h: 594 } };
 
 // proyección de una pieza en una vista: rectángulo [u0,u1]×[v0,v1] y profundidad (cara cercana dn, lejana df)
 function proyectar(p, vista) {
@@ -1850,23 +1852,56 @@ function cadenaCotas(ents, valores, fijo, horiz, dir, off, esc) { // cotas encad
 const unicos = l => [...new Set(l.map(v => Math.round(v * 10) / 10))].sort((a, b) => a - b);
 
 /* ---------- el plano completo ---------- */
+// Sección A-A: un plano vertical a lo ancho (x = c), mirando desde la izquierda, como el perfil. Lo cortado va rayado.
+function posicionSeccion(piezas, b) {
+  if (OPC_PLANO.xSeccion != null && OPC_PLANO.xSeccion !== '') return b.x0 + +OPC_PLANO.xSeccion;
+  let c = (b.x0 + b.x1) / 2;
+  const vert = piezas.filter(p => ['lateral', 'division'].includes(p.rol) && c > p.x && c < p.x + p.w)[0];
+  if (vert) { // si cae dentro de una división, al centro del hueco de su izquierda
+    const izq = piezas.filter(p => ['lateral', 'division'].includes(p.rol) && p.x + p.w <= vert.x + .01).sort((a, b) => b.x - a.x)[0];
+    c = izq ? (izq.x + izq.w + vert.x) / 2 : (b.x0 + vert.x) / 2;
+  }
+  return c;
+}
+function vistaSeccion(piezas, c) {
+  const detras = [], cortadas = [];
+  for (const p of piezas) {
+    if (p.x + p.w <= c + .01) continue; // lo que queda delante del corte (a la izquierda) se quita
+    if (p.x < c - .01) { const q = Object.assign({}, p, { x: c, w: p.x + p.w - c }); detras.push(q); cortadas.push(q); } else detras.push(p);
+  }
+  const r = aristasVista(detras, 'perfil');
+  r.rayado = cortadas.filter(p => p.forma !== 'cil').map(p => ({ u0: p.z, u1: p.z + p.d, v0: p.y, v1: p.y + p.h }));
+  return r;
+}
+function rayar(ents, R, paso, o) { // rayado a 45° dentro de un rectángulo
+  const w = R.u1 - R.u0, h = R.v1 - R.v0;
+  for (let t = paso / 2; t < w + h; t += paso) {
+    const a = [R.u0 + Math.max(0, t - h), R.v0 + Math.min(h, t)], z = [R.u0 + Math.min(w, t), R.v0 + Math.max(0, t - w)];
+    ents.push({ t: 'L', a: [a[0] + o[0], a[1] + o[1]], b: [z[0] + o[0], z[1] + o[1]], capa: 'RAYADO' });
+  }
+}
 function generarPlano(piezas) {
   piezas = piezas || MODELO;
   const b = cajaDe(piezas, true); if (!b) return null; // sin tiradores: medidas del mueble
-  const W = b.x1 - b.x0, H = b.y1 - b.y0, D = b.z1 - b.z0;
+  const HJ = HOJAS[OPC_PLANO.hoja] || HOJAS.A3, W = b.x1 - b.x0, H = b.y1 - b.y0, D = b.z1 - b.z0, conSec = OPC_PLANO.seccion;
   const gap = 30; // separación entre vistas, en mm de papel (deja sitio a las cotas)
-  // escala: la mayor que deja las tres vistas (con sus cotas y títulos, ≈ 75 mm de papel) encima del cajetín, o en toda la hoja
-  const cabe = (e, alto) => (W + D) / e + gap + 70 <= HOJA.w - 28 && (H + D) / e + gap + 62 <= alto;
-  const esc = ESCALAS.find(e => cabe(e, HOJA.h - 20 - 38)) || ESCALAS.find(e => cabe(e, HOJA.h - 24)) || ESCALAS[ESCALAS.length - 1];
+  // escala: la mayor que deja las vistas (con sus cotas y títulos) encima del cajetín, o en toda la hoja
+  const anchoV = W + D * (conSec ? 2 : 1), nGaps = conSec ? 2 : 1;
+  const cabe = (e, alto) => anchoV / e + gap * nGaps + 70 <= HJ.w - 28 && (H + D) / e + gap + 62 <= alto;
+  let esc, noCabe = false;
+  if (OPC_PLANO.escala && OPC_PLANO.escala !== 'auto') { esc = +OPC_PLANO.escala; noCabe = !cabe(esc, HJ.h - 24); }
+  else esc = ESCALAS.find(e => cabe(e, HJ.h - 20 - 38)) || ESCALAS.find(e => cabe(e, HJ.h - 24)) || ESCALAS[ESCALAS.length - 1];
   // posición provisional de cada vista (luego se centra todo en la hoja)
   const yAlz = D + gap * esc;
   const V = { alzado: { o: [-b.x0, yAlz - b.y0] }, planta: { o: [-b.x0, b.z1] }, perfil: { o: [W + gap * esc - b.z0, yAlz - b.y0] } };
-  const ents = [];
+  if (conSec) V.seccion = { o: [W + D + 2 * gap * esc - b.z0, yAlz - b.y0] };
+  const ents = [], xc = conSec ? posicionSeccion(piezas, b) : 0;
   for (const [k, vi] of Object.entries(V)) {
-    const r = aristasVista(piezas, k), T_ = (p) => [p[0] + vi.o[0], p[1] + vi.o[1]];
+    const r = k === 'seccion' ? vistaSeccion(piezas, xc) : aristasVista(piezas, k), T_ = (p) => [p[0] + vi.o[0], p[1] + vi.o[1]];
     r.vis.forEach(s => ents.push({ t: 'L', a: T_(s[0]), b: T_(s[1]), capa: 'CONTORNO' }));
-    if (OPC_PLANO.ocultas) r.ocu.forEach(s => ents.push({ t: 'L', a: T_(s[0]), b: T_(s[1]), capa: 'OCULTAS' }));
-    r.circ.forEach(c => { if (!c.oculto || OPC_PLANO.ocultas) ents.push({ t: 'C', c: T_(c.c), r: c.r, capa: c.oculto ? 'OCULTAS' : 'CONTORNO' }); });
+    if (OPC_PLANO.ocultas && k !== 'seccion') r.ocu.forEach(s => ents.push({ t: 'L', a: T_(s[0]), b: T_(s[1]), capa: 'OCULTAS' }));
+    r.circ.forEach(c => { if (!c.oculto || (OPC_PLANO.ocultas && k !== 'seccion')) ents.push({ t: 'C', c: T_(c.c), r: c.r, capa: c.oculto ? 'OCULTAS' : 'CONTORNO' }); });
+    if (r.rayado) r.rayado.forEach(R => rayar(ents, R, 2.2 * esc, vi.o));
   }
   // nombres de las vistas
   const titulo = (txt, x, y) => ents.push({ t: 'T', p: [x, y], s: txt, h: 3.2, al: 'c', rot: 0, capa: 'TEXTO' });
@@ -1874,6 +1909,13 @@ function generarPlano(piezas) {
   titulo('ALZADO', A[0] + (b.x0 + b.x1) / 2, A[1] + b.y1 + 22 * esc);
   titulo('PLANTA', P[0] + (b.x0 + b.x1) / 2, P[1] - b.z1 - 12 * esc);
   titulo('PERFIL IZQUIERDO', F[0] + (b.z0 + b.z1) / 2, F[1] + b.y1 + 22 * esc);
+  if (conSec) {
+    const S = V.seccion.o; titulo('SECCIÓN A-A', S[0] + (b.z0 + b.z1) / 2, S[1] + b.y1 + 22 * esc);
+    // línea de corte en el alzado y en la planta, con las flechas hacia donde se mira (+X) y las letras
+    const xa = A[0] + xc, ext = 3.5 * esc, fl = 5 * esc;
+    const linea = (x, y0, y1) => { ents.push({ t: 'L', a: [x, y0], b: [x, y1], capa: 'EJES' }); for (const y of [y0, y1]) { ents.push({ t: 'L', a: [x, y], b: [x + fl, y], capa: 'CORTE' }, { t: 'L', a: [x + fl, y], b: [x + fl - 1.6 * esc, y + .8 * esc], capa: 'CORTE' }, { t: 'L', a: [x + fl, y], b: [x + fl - 1.6 * esc, y - .8 * esc], capa: 'CORTE' }); ents.push({ t: 'T', p: [x + fl + 1.5 * esc, y - 1.2 * esc], s: 'A', h: 3.5, al: 'i', rot: 0, capa: 'TEXTO' }); } };
+    linea(xa, A[1] + b.y0 - ext, A[1] + b.y1 + ext);
+  }
   // cotas
   if (OPC_PLANO.cotas) {
     const o1 = 8 * esc, o2 = 16 * esc;
@@ -1890,30 +1932,74 @@ function generarPlano(piezas) {
       if (ys.length > 2 && ys.length < 26) cadenaCotas(ents, ys.map(y => y + A[1]), A[0] + b.x0, false, [-1, 0], o1, esc);
       const xs = unicos([b.x0, b.x1].concat(...vt.map(p => [p.x, p.x + p.w])));
       if (xs.length > 2 && xs.length < 26) cadenaCotas(ents, xs.map(x => x + A[0]), A[1] + b.y1, true, [0, 1], o1, esc);
+      if (conSec) { // en la sección: los fondos (cadena abajo) y las alturas de lo cortado (a la derecha)
+        const S = V.seccion.o, cort = cuerpo.filter(p => p.x < xc && p.x + p.w > xc);
+        const zs = unicos([b.z0, b.z1].concat(...cort.filter(p => ejesPieza(p).g !== 2).map(p => [p.z, p.z + p.d])));
+        if (zs.length > 2 && zs.length < 20) cadenaCotas(ents, zs.map(z => z + S[0]), S[1] + b.y0, true, [0, -1], o1, esc);
+        const ys2 = unicos([b.y0, b.y1].concat(...cort.filter(p => ejesPieza(p).g === 1).map(p => [p.y, p.y + p.h])));
+        if (ys2.length > 2 && ys2.length < 26) cadenaCotas(ents, ys2.map(y => y + S[1]), S[0] + b.z1, false, [1, 0], o1, esc);
+      }
     }
   }
   // centrar el dibujo en la hoja: encima del cajetín si cabe; si no, en toda la hoja
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const ext = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
   for (const e of ents) { if (e.t === 'L') { ext(...e.a); ext(...e.b); } else if (e.t === 'C') { ext(e.c[0] - e.r, e.c[1] - e.r); ext(e.c[0] + e.r, e.c[1] + e.r); } else ext(...e.p); }
-  const zx0 = 14 * esc, zx1 = (HOJA.w - 14) * esc, arriba = (HOJA.h - 14) * esc, sobreCaj = (10 + 34 + 6) * esc;
+  const zx0 = 14 * esc, zx1 = (HJ.w - 14) * esc, arriba = (HJ.h - 14) * esc, sobreCaj = (10 + 34 + 6) * esc;
   const zy0 = (y1 - y0) <= arriba - sobreCaj ? sobreCaj : 14 * esc;
   const dx = (zx0 + zx1) / 2 - (x0 + x1) / 2, dy = (zy0 + arriba) / 2 - (y0 + y1) / 2;
   for (const e of ents) { if (e.t === 'L') { e.a = [e.a[0] + dx, e.a[1] + dy]; e.b = [e.b[0] + dx, e.b[1] + dy]; } else if (e.t === 'C') e.c = [e.c[0] + dx, e.c[1] + dy]; else e.p = [e.p[0] + dx, e.p[1] + dy]; }
-  marcoYCajetin(ents, esc, piezas);
-  return { ents, esc, W, H, D };
+  // perspectiva: en el hueco que queda a la derecha de la planta, encima del cajetín
+  if (OPC_PLANO.perspectiva) {
+    const img = imagenPerspectiva();
+    if (img) {
+      const xL = (P[0] + b.x1 + dx) / esc + 22, xR = HJ.w - 14, yB = 10 + 34 + 6, yT = (A[1] + b.y0 + dy) / esc - 18;
+      const wDisp = xR - xL, hDisp = yT - yB;
+      if (wDisp > 50 && hDisp > 35) {
+        const k = Math.min(wDisp / img.w, hDisp / img.h), w = img.w * k, h = img.h * k, px = xL + (wDisp - w) / 2, py = yB + (hDisp - h) / 2;
+        ents.push({ t: 'I', p: [px * esc, py * esc], w: w * esc, h: h * esc, src: img.src, wpx: img.wpx, hpx: img.hpx });
+      }
+    }
+  }
+  marcoYCajetin(ents, esc, piezas, HJ);
+  return { ents, esc, W, H, D, hoja: HJ, noCabe };
 }
-function marcoYCajetin(ents, esc, piezas) {
+// imagen en perspectiva del mueble (para el plano): se dibuja aparte, con fondo blanco, en modo sólido
+let cachePersp = { firma: '', img: null };
+function imagenPerspectiva() {
+  if (!contexto3D || !MODELO.length) return null;
+  const firma = JSON.stringify(MODELO.map(p => [p.x, p.y, p.z, p.w, p.h, p.d, p.mat])) + modo3D;
+  if (cachePersp.firma === firma) return cachePersp.img;
+  try {
+    const wpx = 900, hpx = 680, cv = document.createElement('canvas'); cv.width = wpx; cv.height = hpx;
+    const r2 = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+    r2.setPixelRatio(1); r2.setSize(wpx, hpx, false); r2.outputColorSpace = T.SRGBColorSpace; r2.toneMapping = T.ACESFilmicToneMapping;
+    const b = cajaModelo(), c = new T.Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), rr = Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2;
+    const cam = new T.PerspectiveCamera(30, wpx / hpx, 10, rr * 40), dir = new T.Vector3(-.55, .45, .85).normalize();
+    cam.position.copy(c).addScaledVector(dir, rr / Math.sin(T.MathUtils.degToRad(15)) * 1.02); cam.lookAt(c);
+    const fondoAnt = escena.background, vis = [rejilla.visible, grupoCotas.visible, sueloSombra.visible];
+    escena.background = new T.Color('#ffffff'); rejilla.visible = false; grupoCotas.visible = false; sueloSombra.visible = false;
+    const ap = apertura; apertura = 0; aplicarApertura();
+    r2.render(escena, cam);
+    apertura = ap; aplicarApertura();
+    escena.background = fondoAnt; [rejilla.visible, grupoCotas.visible, sueloSombra.visible] = vis;
+    const src = cv.toDataURL('image/jpeg', .9); r2.dispose(); r2.forceContextLoss && r2.forceContextLoss();
+    cachePersp = { firma, img: { src, w: wpx, h: hpx, wpx, hpx } };
+    return cachePersp.img;
+  } catch (e) { console.warn(e); return null; }
+}
+function marcoYCajetin(ents, esc, piezas, HJ) {
+  HJ = HJ || HOJAS.A3;
   const R = (x0, y0, x1, y1, capa = 'MARCO') => { const a = [x0 * esc, y0 * esc], b = [x1 * esc, y0 * esc], c = [x1 * esc, y1 * esc], d = [x0 * esc, y1 * esc]; ents.push({ t: 'L', a, b, capa }, { t: 'L', a: b, b: c, capa }, { t: 'L', a: c, b: d, capa }, { t: 'L', a: d, b: a, capa }); };
   const L = (x0, y0, x1, y1, capa = 'FINO') => ents.push({ t: 'L', a: [x0 * esc, y0 * esc], b: [x1 * esc, y1 * esc], capa });
   const Tx = (s, x, y, h, al = 'i') => ents.push({ t: 'T', p: [x * esc, y * esc], s, h, al, rot: 0, capa: 'TEXTO' });
-  R(10, 10, HOJA.w - 10, HOJA.h - 10);
-  const cx0 = HOJA.w - 10 - 180, cy1 = 10 + 34, X1 = HOJA.w - 10;
+  R(10, 10, HJ.w - 10, HJ.h - 10);
+  const cx0 = HJ.w - 10 - 180, cy1 = 10 + 34, X1 = HJ.w - 10;
   R(cx0, 10, X1, cy1);
   L(cx0, 10 + 17, X1, 10 + 17); L(cx0 + 110, 10, cx0 + 110, cy1); L(cx0 + 145, 10, cx0 + 145, 10 + 17);
   Tx('MUEBLE', cx0 + 2, cy1 - 4.5, 2); Tx((G.nombre || 'Mueble').slice(0, 40), cx0 + 3, cy1 - 12.5, 5);
   Tx('ESCALA', cx0 + 112, cy1 - 4.5, 2); Tx('1:' + String(esc).replace('.', ','), cx0 + 113, cy1 - 13, 5);
-  Tx('NÚMERO DE PIEZAS', cx0 + 2, 10 + 13, 2); Tx(String(piezas.length) + ' (despiece en la hoja 2 del PDF)', cx0 + 3, 10 + 5, 3);
+  Tx('NÚMERO DE PIEZAS', cx0 + 2, 10 + 13, 2); Tx(String(piezas.length) + ' (despiece y piezas en las hojas siguientes)', cx0 + 3, 10 + 5, 3);
   Tx('FECHA', cx0 + 112, 10 + 13, 2); Tx(new Date().toLocaleDateString('es-ES'), cx0 + 113, 10 + 5, 3);
   Tx('UNIDADES', cx0 + 147, 10 + 13, 2); Tx('mm', cx0 + 148, 10 + 5, 3);
   Tx('Muebles por Nodos', cx0 + 147, cy1 - 4.5, 2); Tx('Proyección europea', cx0 + 147, cy1 - 10, 2.2);
@@ -1923,15 +2009,69 @@ function marcoYCajetin(ents, esc, piezas) {
   ents.push({ t: 'C', c: [(sx + 6) * esc, sy * esc], r: 2 * esc, capa: 'FINO' }, { t: 'C', c: [(sx + 6) * esc, sy * esc], r: 1 * esc, capa: 'FINO' });
 }
 
+/* ---------- hojas de piezas: cada pieza acotada, con sus cantos y taladros (A4 apaisado, cuatro por hoja) ---------- */
+function hojasPiezas(piezas) {
+  const d = despiece(piezas || MODELO), filas = d.filas.filter(f => !f.cil), hojas = [], HJ = HOJAS.A4;
+  const porHoja = 4, celW = (HJ.w - 24) / 2, celH = (HJ.h - 30) / 2;
+  for (let i = 0; i < filas.length; i += porHoja) {
+    const ents = [], grupo = filas.slice(i, i + porHoja);
+    ents.push({ t: 'T', p: [12, HJ.h - 10], s: (G.nombre || 'Mueble') + ' · piezas ' + grupo[0].num + '–' + grupo[grupo.length - 1].num + ' · medidas de corte en mm', h: 3.2, al: 'i', rot: 0, capa: 'TEXTO' });
+    grupo.forEach((f, j) => {
+      const cx = 12 + (j % 2) * celW, cy = HJ.h - 16 - (Math.floor(j / 2) + 1) * celH; // esquina inferior izquierda de la celda
+      dibujarPieza(ents, f, cx, cy, celW, celH);
+    });
+    // marco fino de las celdas
+    ents.push({ t: 'L', a: [12, HJ.h - 16 - celH], b: [HJ.w - 12, HJ.h - 16 - celH], capa: 'FINO' }, { t: 'L', a: [12 + celW, 14], b: [12 + celW, HJ.h - 16], capa: 'FINO' });
+    hojas.push({ ents, esc: 1, hoja: HJ });
+  }
+  return hojas;
+}
+function dibujarPieza(ents, f, cx, cy, W, H) {
+  const p = f.piezas[0], pp = piezaPlana(p), L = pp.largo, A = pp.ancho;
+  const Tx = (s, x, y, h, al = 'i', rot = 0, capa = 'TEXTO') => ents.push({ t: 'T', p: [x, y], s, h, al, rot, capa });
+  Tx(f.num + '. ' + f.nombre, cx + 3, cy + H - 6, 3.2);
+  Tx(`${f.n} ud. · ${f.mat} ${fmt(f.grueso)} mm · final ${fmt(f.largo)} × ${fmt(f.ancho)} · cantos ${txtCantos(f.cantos)}${pp.volteada ? ' · taladros vistos por la otra cara' : ''}`, cx + 3, cy + H - 11, 2.2);
+  // escala de la pieza en la celda (deja sitio a las cotas)
+  const zw = W - 34, zh = H - 34, k = Math.min(zw / L, zh / A), ox = cx + 22 + (zw - L * k) / 2, oy = cy + 14 + (zh - A * k) / 2;
+  const P = (u, v) => [ox + u * k, oy + v * k];
+  const rect = [P(0, 0), P(L, 0), P(L, A), P(0, A)];
+  rect.forEach((a, i) => ents.push({ t: 'L', a, b: rect[(i + 1) % 4], capa: 'CONTORNO' }));
+  // cantos chapados: raya gruesa por fuera del lado
+  const E = ejesPieza(p), t = .9;
+  for (const [kk, s] of pp.cantos.caras) {
+    const esL = kk === E.l; // cara perpendicular al largo: lado corto (u = 0 o u = L)
+    let a, b; if (esL) { const u = s < 0 ? 0 : L; a = P(u, 0); b = P(u, A); a[0] += s * t; b[0] += s * t; } else { const v = (s < 0) !== pp.volteada ? 0 : A; a = P(0, v); b = P(L, v); const sv = v === 0 ? -1 : 1; a[1] += sv * t; b[1] += sv * t; }
+    ents.push({ t: 'L', a, b, capa: 'CANTO' });
+  }
+  // taladros
+  const us = [], vs = [], leyenda = new Map();
+  for (const h of pp.taladros) {
+    const c = P(h.u, h.v), key = h.cara === 'canto' ? `canto Ø${fmt(h.d)}×${fmt(h.prof)}` : `Ø${fmt(h.d)}×${h.pasante ? 'pasante' : fmt(h.prof)}${h.cara === 'B' ? ' (otra cara)' : ''}`;
+    leyenda.set(key, (leyenda.get(key) || 0) + 1);
+    if (h.cara === 'canto') { ents.push({ t: 'L', a: c, b: [c[0] + h.du * h.prof * k, c[1] + h.dv * h.prof * k], capa: 'TALADRO' }); if (h.du) vs.push(h.v); else us.push(h.u); }
+    else { ents.push({ t: 'C', c, r: Math.max(.35, h.d / 2 * k), capa: h.cara === 'B' ? 'OCULTAS' : 'TALADRO' }); us.push(h.u); vs.push(h.v); }
+  }
+  // cotas: totales y, si hay taladros, sus posiciones desde la esquina (cadena abajo y a la izquierda)
+  // (el dibujo va a escala k: el texto de cada cota es la medida real)
+  const cotaP = (a, b, dir, off, real) => cota(ents, a, b, dir, off, 1, fmt(real));
+  cotaP(P(0, A), P(L, A), [0, 1], 6, L); cotaP(P(L, 0), P(L, A), [1, 0], 6, A);
+  const uu = unicos([0, L].concat(us)), vv = unicos([0, A].concat(vs));
+  if (uu.length > 2 && uu.length < 14) for (let i = 0; i < uu.length - 1; i++) if (uu[i + 1] - uu[i] > .5) cotaP(P(uu[i], 0), P(uu[i + 1], 0), [0, -1], 5, uu[i + 1] - uu[i]);
+  if (vv.length > 2 && vv.length < 12) for (let i = 0; i < vv.length - 1; i++) if (vv[i + 1] - vv[i] > .5) cotaP(P(0, vv[i]), P(0, vv[i + 1]), [-1, 0], 5, vv[i + 1] - vv[i]);
+  if (leyenda.size) Tx('Taladros: ' + [...leyenda.entries()].map(([k, n]) => n + ' × ' + k).join(' · '), cx + 3, cy + 4, 2.1);
+}
+
 /* ---------- dibujo en pantalla (SVG) ---------- */
-function svgDeEntidades(ents, esc, opciones = {}) {
-  const n = v => (+v).toFixed(2), X = p => n(p[0] / esc), Y = p => n(HOJA.h - p[1] / esc);
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${HOJA.w} ${HOJA.h}" width="${HOJA.w}mm" height="${HOJA.h}mm" font-family="Arial, Helvetica, sans-serif"><rect width="${HOJA.w}" height="${HOJA.h}" fill="#fff"/>`;
+function svgDeEntidades(ents, esc, HJ) {
+  HJ = HJ || HOJAS.A3;
+  const n = v => (+v).toFixed(2), X = p => n(p[0] / esc), Y = p => n(HJ.h - p[1] / esc);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${HJ.w} ${HJ.h}" width="${HJ.w}mm" height="${HJ.h}mm" font-family="Arial, Helvetica, sans-serif"><rect width="${HJ.w}" height="${HJ.h}" fill="#fff"/>`;
+  for (const e of ents) if (e.t === 'I') s += `<image x="${n(e.p[0] / esc)}" y="${n(HJ.h - (e.p[1] + e.h) / esc)}" width="${n(e.w / esc)}" height="${n(e.h / esc)}" href="${e.src}" xlink:href="${e.src}" preserveAspectRatio="none"/>`;
   const porCapa = {};
-  for (const e of ents) (porCapa[e.capa] = porCapa[e.capa] || []).push(e);
+  for (const e of ents) if (e.t !== 'I') (porCapa[e.capa] = porCapa[e.capa] || []).push(e);
   for (const [capa, l] of Object.entries(porCapa)) {
     const c = CAPAS[capa] || CAPAS.FINO;
-    s += `<g stroke="${c.col}" stroke-width="${c.lw}" fill="none"${c.lt ? ' stroke-dasharray="2 1.2"' : ''} stroke-linecap="round">`;
+    s += `<g stroke="${c.col}" stroke-width="${c.lw}" fill="none"${c.lt === 'OCULTA' ? ' stroke-dasharray="2 1.2"' : c.lt === 'EJES' ? ' stroke-dasharray="6 1.5 1 1.5"' : ''} stroke-linecap="round">`;
     let d = '';
     for (const e of l) { if (e.t === 'L') d += `M${X(e.a)} ${Y(e.a)}L${X(e.b)} ${Y(e.b)}`; else if (e.t === 'C') s += `<circle cx="${X(e.c)}" cy="${Y(e.c)}" r="${n(e.r / esc)}"/>`; }
     if (d) s += `<path d="${d}"/>`;
@@ -1945,9 +2085,15 @@ let planoActual = null;
 function pintarPlano() {
   const z = $('#hojaPlano');
   if (!MODELO.length) { z.innerHTML = '<p class="vacio">No hay ningún mueble. Conecta las piezas a un nodo «Mueble» (pestaña Salida) o carga un ejemplo.</p>'; planoActual = null; $('#escalaPlano').textContent = ''; return; }
+  if (OPC_PLANO.verHojas === 'piezas') {
+    const hs = hojasPiezas(MODELO);
+    z.innerHTML = hs.map(h => svgDeEntidades(h.ents, 1, h.hoja)).join('') || '<p class="vacio">No hay piezas planas.</p>';
+    $('#escalaPlano').textContent = hs.length + ' hoja' + (hs.length === 1 ? '' : 's') + ' de piezas (A4): medidas de corte, cantos (raya naranja) y taladros';
+    return;
+  }
   planoActual = generarPlano(MODELO);
-  z.innerHTML = svgDeEntidades(planoActual.ents, planoActual.esc);
-  $('#escalaPlano').textContent = 'Escala 1:' + String(planoActual.esc).replace('.', ',') + ' en A3 · ' + fmt(planoActual.W) + ' × ' + fmt(planoActual.H) + ' × ' + fmt(planoActual.D) + ' mm';
+  z.innerHTML = svgDeEntidades(planoActual.ents, planoActual.esc, planoActual.hoja);
+  $('#escalaPlano').innerHTML = esc('Escala 1:' + String(planoActual.esc).replace('.', ',') + ' en ' + OPC_PLANO.hoja + ' · ' + fmt(planoActual.W) + ' × ' + fmt(planoActual.H) + ' × ' + fmt(planoActual.D) + ' mm') + (planoActual.noCabe ? ' <b class="err">· a esta escala no cabe: prueba una hoja mayor o otra escala</b>' : '');
 }
 
 /* ---------- despiece ---------- */
@@ -2285,17 +2431,19 @@ function textoDXF(ents, capasExtra, soloCapas) {
   const capas = soloCapas ? Object.assign({}, capasExtra) : Object.assign({}, CAPAS, capasExtra || {});
   w(0, 'SECTION'); w(2, 'HEADER'); w(9, '$ACADVER'); w(1, 'AC1009'); w(9, '$DWGCODEPAGE'); w(3, 'ANSI_1252'); w(9, '$INSUNITS'); w(70, 4); w(9, '$MEASUREMENT'); w(70, 1); w(0, 'ENDSEC');
   w(0, 'SECTION'); w(2, 'TABLES');
-  w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 2);
+  w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 3);
   w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Continua'); w(72, 65); w(73, 0); w(40, 0);
   w(0, 'LTYPE'); w(2, 'OCULTA'); w(70, 0); w(3, 'Oculta __ __ __'); w(72, 65); w(73, 2); w(40, 9); w(49, 6); w(49, -3);
+  w(0, 'LTYPE'); w(2, 'EJES'); w(70, 0); w(3, 'Ejes ____ . ____ .'); w(72, 65); w(73, 4); w(40, 22); w(49, 14); w(49, -3); w(49, 2); w(49, -3);
   w(0, 'ENDTAB');
   w(0, 'TABLE'); w(2, 'LAYER'); w(70, Object.keys(capas).length);
-  for (const [k, c] of Object.entries(capas)) { w(0, 'LAYER'); w(2, k); w(70, 0); w(62, c.aci || 7); w(6, c.lt ? 'OCULTA' : 'CONTINUOUS'); }
+  for (const [k, c] of Object.entries(capas)) { w(0, 'LAYER'); w(2, k); w(70, 0); w(62, c.aci || 7); w(6, c.lt || 'CONTINUOUS'); }
   w(0, 'ENDTAB');
   w(0, 'TABLE'); w(2, 'STYLE'); w(70, 1); w(0, 'STYLE'); w(2, 'STANDARD'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arial.ttf'); w(4, ''); w(0, 'ENDTAB');
   w(0, 'ENDSEC');
   w(0, 'SECTION'); w(2, 'ENTITIES');
   for (const e of ents) {
+    if (e.t === 'I') continue;
     if (e.t === 'L') { w(0, 'LINE'); w(8, e.capa); w(10, n(e.a[0])); w(20, n(e.a[1])); w(30, 0); w(11, n(e.b[0])); w(21, n(e.b[1])); w(31, 0); }
     else if (e.t === 'P') { w(0, 'POLYLINE'); w(8, e.capa); w(66, 1); w(10, 0); w(20, 0); w(30, 0); w(70, 1); for (const v of e.pts) { w(0, 'VERTEX'); w(8, e.capa); w(10, n(v[0])); w(20, n(v[1])); w(30, 0); } w(0, 'SEQEND'); w(8, e.capa); }
     else if (e.t === 'C') { w(0, 'CIRCLE'); w(8, e.capa); w(10, n(e.c[0])); w(20, n(e.c[1])); w(30, 0); w(40, n(e.r)); }
@@ -2351,7 +2499,11 @@ function pdfDocumento(paginas) { // paginas: [{w, h (mm), C (contenido PDF)}]
   const mm = 72 / 25.4, n = v => (+v).toFixed(3).replace(/\.?0+$/, '') || '0';
   const fR = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'), fB = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const padre = add(''), ids = [];
-  for (const p of paginas) { const c = add('<< /Length ' + p.C.length + ' >>\nstream\n' + p.C + 'endstream'); ids.push(add(`<< /Type /Page /Parent ${padre} 0 R /MediaBox [0 0 ${n(p.w * mm)} ${n(p.h * mm)}] /Contents ${c} 0 R /Resources << /Font << /F1 ${fR} 0 R /F2 ${fB} 0 R >> >> >>`)); }
+  for (const p of paginas) {
+    const xo = (p.imagenes || []).map(im => { const b = atob(im.src.split(',')[1]); return `/${im.nombre} ${add(`<< /Type /XObject /Subtype /Image /Width ${im.wpx} /Height ${im.hpx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${b.length} >>\nstream\n${b}\nendstream`)} 0 R`; });
+    const c = add('<< /Length ' + p.C.length + ' >>\nstream\n' + p.C + 'endstream');
+    ids.push(add(`<< /Type /Page /Parent ${padre} 0 R /MediaBox [0 0 ${n(p.w * mm)} ${n(p.h * mm)}] /Contents ${c} 0 R /Resources << /Font << /F1 ${fR} 0 R /F2 ${fB} 0 R >>${xo.length ? ' /XObject << ' + xo.join(' ') + ' >>' : ''} >> >>`));
+  }
   objs[padre - 1] = `<< /Type /Pages /Kids [${ids.map(i => i + ' 0 R').join(' ')}] /Count ${ids.length} >>`;
   const cat = add(`<< /Type /Catalog /Pages ${padre} 0 R >>`), info = add(`<< /Title (${latin1PDF(G.nombre || 'Mueble')}) /Producer (Muebles por Nodos) >>`);
   let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const xr = [];
@@ -2367,13 +2519,14 @@ function pdfTexto(s, x, y, h, al, rot, bold) { // x, y en puntos; h = altura de 
   const mm = 72 / 25.4, fs = h * mm / .718, w = medidor(s, bold) * fs, ox = al === 'c' ? -w / 2 : al === 'd' ? -w : 0, r = (rot || 0) * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), n = v => (+v).toFixed(3);
   return `BT /${bold ? 'F2' : 'F1'} ${n(fs)} Tf ${n(co)} ${n(si)} ${n(-si)} ${n(co)} ${n(x + co * ox)} ${n(y + si * ox)} Tm (${latin1PDF(s)}) Tj ET\n`;
 }
-function contenidoPlanoPDF(pl) {
+function contenidoPlanoPDF(pl, imagenes) {
   const mm = 72 / 25.4, k = mm / pl.esc, n = v => (+v).toFixed(3), hex = h => [1, 3, 5].map(i => (parseInt(h.substr(i, 2), 16) / 255).toFixed(3)).join(' ');
   let C = '1 J 1 j\n';
-  const porCapa = {}; for (const e of pl.ents) (porCapa[e.capa] = porCapa[e.capa] || []).push(e);
+  for (const e of pl.ents) if (e.t === 'I' && imagenes) { const nm = 'Im' + (imagenes.length + 1); imagenes.push({ nombre: nm, src: e.src, wpx: e.wpx, hpx: e.hpx }); C += `q ${n(e.w * k)} 0 0 ${n(e.h * k)} ${n(e.p[0] * k)} ${n(e.p[1] * k)} cm /${nm} Do Q\n`; }
+  const porCapa = {}; for (const e of pl.ents) if (e.t !== 'I') (porCapa[e.capa] = porCapa[e.capa] || []).push(e);
   for (const [capa, l] of Object.entries(porCapa)) {
     const c = CAPAS[capa] || CAPAS.FINO;
-    C += `${hex(c.col)} RG ${hex(c.col)} rg ${n(c.lw * mm)} w ${c.lt ? `[${n(2 * mm)} ${n(1.2 * mm)}] 0 d` : '[] 0 d'}\n`;
+    C += `${hex(c.col)} RG ${hex(c.col)} rg ${n(c.lw * mm)} w ${c.lt === 'OCULTA' ? `[${n(2 * mm)} ${n(1.2 * mm)}] 0 d` : c.lt === 'EJES' ? `[${n(6 * mm)} ${n(1.5 * mm)} ${n(1 * mm)} ${n(1.5 * mm)}] 0 d` : '[] 0 d'}\n`;
     for (const e of l) {
       if (e.t === 'L') C += `${n(e.a[0] * k)} ${n(e.a[1] * k)} m ${n(e.b[0] * k)} ${n(e.b[1] * k)} l S\n`;
       else if (e.t === 'C') { const cx = e.c[0] * k, cy = e.c[1] * k, r = e.r * k, q = r * .5523; C += `${n(cx + r)} ${n(cy)} m ${n(cx + r)} ${n(cy + q)} ${n(cx + q)} ${n(cy + r)} ${n(cx)} ${n(cy + r)} c ${n(cx - q)} ${n(cy + r)} ${n(cx - r)} ${n(cy + q)} ${n(cx - r)} ${n(cy)} c ${n(cx - r)} ${n(cy - q)} ${n(cx - q)} ${n(cy - r)} ${n(cx)} ${n(cy - r)} c ${n(cx + q)} ${n(cy - r)} ${n(cx + r)} ${n(cy - q)} ${n(cx + r)} ${n(cy)} c S\n`; }
@@ -2409,9 +2562,11 @@ function contenidoDespiecePDF(d) {
 }
 function exportarPDF() {
   const pl = generarPlano(MODELO); if (!pl) return aviso('No hay ningún mueble');
-  const pags = [{ w: HOJA.w, h: HOJA.h, C: contenidoPlanoPDF(pl) }].concat(contenidoDespiecePDF(despiece()));
+  const imgs = [], pags = [{ w: pl.hoja.w, h: pl.hoja.h, C: contenidoPlanoPDF(pl, imgs), imagenes: imgs }].concat(contenidoDespiecePDF(despiece()));
+  const hp = OPC_PLANO.hojasPiezas ? hojasPiezas(MODELO) : [];
+  for (const h of hp) pags.push({ w: h.hoja.w, h: h.hoja.h, C: contenidoPlanoPDF(h) });
   descargar(nombreArchivo() + '_plano.pdf', pdfDocumento(pags), 'application/pdf');
-  aviso('PDF: plano en A3 a escala 1:' + pl.esc + ' y despiece en A4');
+  aviso(`PDF: plano en ${OPC_PLANO.hoja} a escala 1:${String(pl.esc).replace('.', ',')}, despiece${hp.length ? ' y ' + hp.length + ' hoja' + (hp.length > 1 ? 's' : '') + ' de piezas' : ''}`);
 }
 function exportarCSV() {
   const d = despiece(); if (!d.filas.length) return aviso('No hay piezas');
@@ -2431,7 +2586,7 @@ function exportar(tipo) {
     case 'dxf': return exportarDXFPlano();
     case 'dxfpiezas': return exportarDXFPiezas();
     case 'pdf': return exportarPDF();
-    case 'svg': { const pl = generarPlano(MODELO); return descargar(nombreArchivo() + '_plano.svg', svgDeEntidades(pl.ents, pl.esc), 'image/svg+xml'); }
+    case 'svg': { const pl = generarPlano(MODELO); return descargar(nombreArchivo() + '_plano.svg', svgDeEntidades(pl.ents, pl.esc, pl.hoja), 'image/svg+xml'); }
     case 'csv': return exportarCSV();
     case 'png': { if (!contexto3D) return; renderer.render(escena, camara); $('#c3d').toBlob(b => descargar(nombreArchivo() + '_3d.png', b), 'image/png'); return; }
   }
@@ -2574,7 +2729,12 @@ function cargarEjemplo(k) {
 /* ===== 09_inicio.js ===== */
 /* ===================== ARRANQUE Y BARRA DE HERRAMIENTAS ===================== */
 let pestanaVista = '3d';
-function todoCambiado() { recalcular(); construirLienzo(); pintarOpcionesCorte(); actualizarVistas(); }
+function todoCambiado() { recalcular(); construirLienzo(); pintarOpcionesCorte(); pintarOpcionesPlano(); actualizarVistas(); }
+function pintarOpcionesPlano() {
+  if (G.plano) Object.assign(OPC_PLANO, G.plano, { verHojas: OPC_PLANO.verHojas });
+  $('#sHoja').value = OPC_PLANO.hoja; $('#sEscala').value = OPC_PLANO.escala; $('#cSeccion').checked = OPC_PLANO.seccion; $('#xSeccion').value = OPC_PLANO.xSeccion ?? '';
+  $('#cPersp').checked = OPC_PLANO.perspectiva; $('#cHojasPdf').checked = OPC_PLANO.hojasPiezas; $('#cOcultas').checked = OPC_PLANO.ocultas; $('#cCotas').checked = OPC_PLANO.cotas; $('#cCadenas').checked = OPC_PLANO.cadenas;
+}
 function cambioValores() { recalcular(); actualizarNodos(); pintarCables(); actualizarVistas(); }
 let tPlano = 0;
 function actualizarVistas() {
@@ -2654,6 +2814,14 @@ function iniciarBarra() {
   $('#rAbrir').oninput = e => { apertura = +e.target.value; aplicarApertura(); };
   $('#cCotas3d').onchange = e => { verCotas3D = e.target.checked; cotas3D(); render3D(); };
   $('#cTaladros3d').onchange = e => { verTaladros = e.target.checked; construir3D(); };
+  const plano = () => { G.plano = Object.assign({}, OPC_PLANO); guardarLocalPronto(); pintarPlano(); };
+  $$('#verHojas button').forEach(b => b.onclick = () => { OPC_PLANO.verHojas = b.dataset.h; $$('#verHojas button').forEach(x => x.classList.toggle('activo', x === b)); pintarPlano(); });
+  $('#sHoja').onchange = e => { OPC_PLANO.hoja = e.target.value; plano(); };
+  $('#sEscala').onchange = e => { OPC_PLANO.escala = e.target.value; plano(); };
+  $('#cSeccion').onchange = e => { OPC_PLANO.seccion = e.target.checked; plano(); };
+  $('#xSeccion').onchange = e => { OPC_PLANO.xSeccion = e.target.value; plano(); };
+  $('#cPersp').onchange = e => { OPC_PLANO.perspectiva = e.target.checked; plano(); };
+  $('#cHojasPdf').onchange = e => { OPC_PLANO.hojasPiezas = e.target.checked; plano(); };
   $('#cOcultas').onchange = e => { OPC_PLANO.ocultas = e.target.checked; pintarPlano(); };
   $('#cCotas').onchange = e => { OPC_PLANO.cotas = e.target.checked; pintarPlano(); };
   $('#cCadenas').onchange = e => { OPC_PLANO.cadenas = e.target.checked; pintarPlano(); };
@@ -2668,7 +2836,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

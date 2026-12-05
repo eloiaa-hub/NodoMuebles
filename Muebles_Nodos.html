@@ -71,6 +71,13 @@
     </div>
     <div id="pPlano" class="panelVista oculto">
       <div class="herrPlano">
+        <div class="segmentado" id="verHojas"><button data-h="conjunto" class="activo" title="Vistas del mueble montado">Conjunto</button><button data-h="piezas" title="Cada pieza acotada, con cantos y taladros">Piezas</button></div>
+        <label>Hoja <select id="sHoja"><option>A4</option><option selected>A3</option><option>A2</option><option>A1</option></select></label>
+        <label>Escala <select id="sEscala"><option value="auto">Automática</option><option value="1">1:1</option><option value="2">1:2</option><option value="5">1:5</option><option value="10">1:10</option><option value="15">1:15</option><option value="20">1:20</option><option value="25">1:25</option><option value="50">1:50</option></select></label>
+        <label class="chk" title="Corte vertical a lo ancho, visto desde la izquierda; lo cortado va rayado"><input type="checkbox" id="cSeccion" checked> Sección A-A</label>
+        <input type="number" id="xSeccion" placeholder="auto" title="Dónde se corta: mm desde la izquierda del mueble (vacío = automático)" style="width:62px">
+        <label class="chk" title="Imagen en perspectiva del mueble en el plano"><input type="checkbox" id="cPersp" checked> Perspectiva</label>
+        <label class="chk" title="Añade al PDF las hojas de piezas"><input type="checkbox" id="cHojasPdf" checked> Piezas en el PDF</label>
         <label class="chk"><input type="checkbox" id="cOcultas" checked> Líneas ocultas</label>
         <label class="chk"><input type="checkbox" id="cCotas" checked> Cotas</label>
         <label class="chk"><input type="checkbox" id="cCadenas" checked> Cotas encadenadas</label>

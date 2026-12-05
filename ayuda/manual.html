@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Muebles por Nodos</h1>
-  <p>Manual de uso · versión 0.3 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.4 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -219,13 +219,17 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <div class="caja ojo">Necesita la tarjeta gráfica: con una gráfica normal, «Buena» tarda menos de un minuto. En ordenadores sin gráfica puede ir muy lento; usa «Borrador» o un tamaño menor, o el modo «Realista» de la vista 3D y 📷 Imagen de la vista (Exportar).</div>
 
 <h2 id="plano">12. Plano y despiece</h2>
-<figure><img src="img/plano.png" alt="Plano"><figcaption>El plano: alzado, planta y perfil izquierdo en proyección europea, con cotas y cajetín, en A3.</figcaption></figure>
+<figure><img src="img/plano.png" alt="Plano"><figcaption>El plano: alzado, planta, perfil izquierdo y sección A-A en proyección europea, con perspectiva, cotas y cajetín, en A3.</figcaption></figure>
 <ul>
   <li>Tres vistas en <b>proyección europea</b> (sistema europeo, el del dibujo técnico en España): alzado, planta debajo y perfil izquierdo a la derecha.</li>
   <li><b>Líneas ocultas</b> en discontinua (baldas detrás de las puertas, cajas de los cajones…). Se pueden quitar.</li>
   <li><b>Cotas</b>: ancho, alto y fondo totales, y <b>cotas encadenadas</b> con la posición de las piezas horizontales (a la izquierda del alzado) y verticales (encima).</li>
-  <li>La <b>escala</b> se elige sola (1:5, 1:10, 1:15, 1:20…) para que quepa en un A3; el cajetín lleva el nombre del mueble, la escala, la fecha y el número de piezas.</li>
+  <li><b>Sección A-A</b>: un corte vertical a lo ancho, mirado desde la izquierda; lo cortado va rayado y se ve el interior (baldas, fondos, cajones). En el alzado sale la línea de corte con las flechas. Por defecto corta por el centro (o por el centro del hueco si ahí hay una división); en la casilla de al lado se puede poner dónde, en mm desde la izquierda.</li>
+  <li><b>Perspectiva</b>: una imagen del mueble en el hueco libre de la hoja (en el PDF y el SVG; no en el DXF).</li>
+  <li><b>Hoja</b> (A4, A3, A2, A1) y <b>escala</b>: automática (la mayor de 1:5, 1:10, 1:15, 1:20… que cabe) o la que elijas; si no cabe, lo avisa. El cajetín lleva el nombre del mueble, la escala, la fecha y el número de piezas.</li>
+  <li><b>Piezas</b> (botón junto a «Conjunto»): una hoja A4 por cada cuatro piezas, cada una a medida de corte, con sus cotas, los cantos chapados (raya naranja) y los taladros acotados desde la esquina. Con «Piezas en el PDF», estas hojas van al final del PDF.</li>
 </ul>
+<figure><img src="img/hojapiezas.png" alt="Hoja de piezas" style="max-width:640px"><figcaption>Una hoja de piezas: medidas de corte, cantos y taladros.</figcaption></figure>
 <p>El <b>Despiece</b> agrupa las piezas iguales (mismo material y medidas) y da cantidad, largo, ancho, grueso, material y canto; aparte, los herrajes (tiradores, patas de metal) y la superficie de tablero por material y grosor.</p>
 <figure><img src="img/despiece.jpg" alt="Despiece" style="max-width:640px"><figcaption>El despiece del aparador.</figcaption></figure>
 
@@ -254,7 +258,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>STL</td><td>Malla binaria de todo el mueble, en mm.</td><td>Impresión 3D de maquetas (escala en el programa de impresión), visores 3D.</td></tr>
 <tr><td>Plano en DXF</td><td>Las vistas, cotas, textos y el cajetín, en capas (CONTORNO, OCULTAS, COTAS, TEXTO, MARCO), DXF R12. Dibujado a tamaño real: la hoja A3 sale a la escala del plano.</td><td>LibreCAD, AutoCAD, QCAD…</td></tr>
 <tr><td>Piezas en DXF</td><td>Cada pieza plana a medida de corte (1:1) como contorno cerrado, con su número y medidas, una capa por material y grosor, y sus taladros en capas por diámetro y profundidad.</td><td>CAM de la CNC, cortadora láser, optimizador de corte.</td></tr>
-<tr><td>Plano en PDF</td><td>Hoja 1: el plano en A3, vectorial. Hoja 2 (A4): el despiece.</td><td>Imprimir, entregar.</td></tr>
+<tr><td>Plano en PDF</td><td>Hoja 1: el plano (vectorial, con la perspectiva). Hoja 2 (A4 apaisado): el despiece. Después, las hojas de piezas.</td><td>Imprimir, entregar.</td></tr>
 <tr><td>Plano en SVG</td><td>El plano como imagen vectorial.</td><td>Inkscape, web.</td></tr>
 <tr><td>Despiece en CSV</td><td>La tabla del despiece con cantos, medidas de corte y taladros (separada por punto y coma).</td><td>Excel, LibreOffice Calc, presupuestos.</td></tr>
 <tr><td>Modelo en JSON</td><td>Las piezas calculadas con posición, medidas y material.</td><td>Otros programas.</td></tr>
@@ -297,6 +301,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.3 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Muebles por Nodos · versión 0.4 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

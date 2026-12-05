@@ -41,7 +41,10 @@ const py = (codigo, ...args) => execSync(`python3 -c "${codigo.replace(/"/g, '\\
   await p.evaluate(() => __app.cambiarPestanaVista('plano')); await p.waitForTimeout(400);
   const svg = await p.evaluate(() => { const pl = __app.generarPlano(); return svgDeEntidades(pl.ents, pl.esc); });
   const q = await b.newPage({ viewport: { width: 1260, height: 891 } }); await q.setContent('<body style="margin:0">' + svg.replace('width="420mm" height="297mm"', 'width="1260" height="891"') + '</body>');
-  await q.screenshot({ path: path.join(IMG, 'plano.png') }); await q.close();
+  await q.screenshot({ path: path.join(IMG, 'plano.png') });
+  const hp = await p.evaluate(() => { const h = __app.hojasPiezas()[0]; return svgDeEntidades(h.ents, 1, h.hoja); });
+  await q.setViewportSize({ width: 1188, height: 840 }); await q.setContent('<body style="margin:0">' + hp.replace(/width="\d+mm" height="\d+mm"/, 'width="1188" height="840"') + '</body>');
+  await q.screenshot({ path: path.join(IMG, 'hojapiezas.png') }); await q.close();
   await p.evaluate(() => __app.cambiarPestanaVista('despiece')); await p.waitForTimeout(300);
   await (await p.$('#vistas')).screenshot({ path: path.join(IMG, 'despiece.png') });
   await p.evaluate(() => __app.cambiarPestanaVista('3d'));
