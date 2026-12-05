@@ -242,6 +242,24 @@ prueba('piezas con forma: esquinas, pasacables, uñero, rebaje, contorno DXF y f
   cierto(/CORTE_INTERIOR/.test(t) && /CAJEADO_P8/.test(t), 'DXF de piezas con capas de interior y cajeado');
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('lógica: comparaciones en Expresión, Comparar, Si y «Cuántas» de Puertas', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const r = await p.evaluate(() => {
+    const ex = __app.COMP.expresion, ctx = { error: m => { throw new Error(m); }, aviso: () => { } }, out = [];
+    for (const [e, x] of [['x > 600 ? 2 : 1', 700], ['si(x <= 600; 1; 2)', 500], ['x = 500', 500], ['min(x, 300)', 500], ['x >= 600 && x < 900', 950], ['1,5*x', 2]]) out.push(ex.calc({ x: [x], y: [0], z: [0] }, { expr: e }, ctx).r[0]);
+    const G = __app.G(), pu = G.nodos.find(n => n.tipo === 'puertas'), an = G.nodos.find(n => n.nom === 'Ancho');
+    const e = __app.agregarNodo('expresion', 0, 0, { expr: 'x > 1200 ? 2 : 1' }); __app.conectar(an.id, 'v', e.id, 'x'); __app.conectar(e.id, 'r', pu.id, 'cuantas');
+    const cp = __app.agregarNodo('comparar', 0, 0, { op: '>', b: 1200 }); __app.conectar(an.id, 'v', cp.id, 'a');
+    const t1 = __app.agregarNodo('tablero', 0, 0, { mat: 'nogal' }), t2 = __app.agregarNodo('tablero', 0, 0, { mat: 'lacado_blanco' }), si = __app.agregarNodo('si', 0, 0, {});
+    __app.conectar(cp.id, 'r', si.id, 'c'); __app.conectar(t1.id, 't', si.id, 'si'); __app.conectar(t2.id, 't', si.id, 'no'); __app.conectar(si.id, 'r', pu.id, 'tablero');
+    const pu_ = () => __app.MODELO().filter(x => x.rol === 'puerta').map(x => x.mat).join();
+    an.v.valor = 1500; __app.todoCambiado(); const a = pu_(); an.v.valor = 1000; __app.todoCambiado(); const b = pu_();
+    return { out, a, b, res: Object.values(__app.RES()).filter(r => r.est !== 'ok').length };
+  });
+  cierto(JSON.stringify(r.out) === '[2,1,1,300,0,3]', 'expresiones: ' + JSON.stringify(r.out));
+  cierto(r.a === 'nogal,nogal' && r.b === 'lacado_blanco', 'puertas según el ancho: ' + r.a + ' / ' + r.b);
+  cierto(!r.res && !p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));

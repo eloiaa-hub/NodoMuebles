@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.11';
+const VERSION = '0.12';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -224,17 +224,38 @@ comp('operacion', {
     })
   }),
 });
-const FUNC_EXPR = ['min', 'max', 'round', 'floor', 'ceil', 'abs', 'sqrt', 'sin', 'cos', 'tan', 'PI'];
+const FUNC_EXPR = ['min', 'max', 'round', 'floor', 'ceil', 'abs', 'sqrt', 'sin', 'cos', 'tan', 'PI'], FUNC_PROPIAS = ['si'];
 function compilarExpresion(s) {
-  const txt = String(s || '').replace(/,/g, '.').replace(/×/g, '*').replace(/÷/g, '/');
+  const txt = String(s || '').replace(/;/g, ',').replace(/(\d),(\d)/g, '$1.$2').replace(/×/g, '*').replace(/÷/g, '/').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
   const pal = txt.match(/[A-Za-z_]+/g) || [];
-  for (const p of pal) if (!['x', 'y', 'z'].includes(p) && !FUNC_EXPR.includes(p)) throw new Error('No conozco «' + p + '» (usa x, y, z, números, + − * / ( ) y ' + FUNC_EXPR.join(', ') + ')');
-  if (/[^0-9A-Za-z_+\-*/().\s^%]/.test(txt)) throw new Error('Hay un signo que no se puede usar');
-  const js = txt.replace(/\^/g, '**').replace(/[A-Za-z_]+/g, p => FUNC_EXPR.includes(p) ? 'Math.' + p : p);
-  return new Function('x', 'y', 'z', '"use strict"; return (' + (js.trim() || '0') + ');');
+  for (const p of pal) if (!['x', 'y', 'z'].includes(p) && !FUNC_EXPR.includes(p) && !FUNC_PROPIAS.includes(p)) throw new Error('No conozco «' + p + '» (usa x, y, z, números, + − * / ( ), comparaciones < > <= >= = !=, «c ? a : b», si(c; a; b) y ' + FUNC_EXPR.join(', ') + ')');
+  if (/[^0-9A-Za-z_+\-*/().,\s^%<>=!?:&|]/.test(txt)) throw new Error('Hay un signo que no se puede usar');
+  // comparaciones: «=» suelto es «igual»; ≤ ≥ ≠ también valen; los resultados lógicos se convierten en 1 o 0
+  const js = txt.replace(/\^/g, '**').replace(/([^<>=!])=(?!=)/g, '$1==').replace(/[A-Za-z_]+/g, p => FUNC_EXPR.includes(p) ? 'Math.' + p : p);
+  const f = new Function('x', 'y', 'z', 'si', '"use strict"; return (' + (js.trim() || '0') + ');'), si = (c, a, b) => c ? a : b;
+  return (x, y, z) => { const r = f(x, y, z, si); return typeof r === 'boolean' ? +r : r; };
 }
+comp('comparar', {
+  n: 'Comparar', cat: 'param', ico: '≷', desc: 'Compara A con B y da 1 si se cumple y 0 si no (o una lista de unos y ceros). Para elegir con «Si», o para «Cuántas» de Puertas.',
+  ent: [{ k: 'a', n: 'A', t: 'num', def: 0 }, { k: 'b', n: 'B', t: 'num', def: 0 }],
+  sal: [{ k: 'r', n: 'Resultado (1/0)', t: 'num' }],
+  aj: [{ k: 'op', n: 'Se cumple si', tipo: 'sel', def: '>', ops: [['>', 'A > B'], ['>=', 'A ≥ B'], ['<', 'A < B'], ['<=', 'A ≤ B'], ['=', 'A = B'], ['!=', 'A ≠ B'], ['entre', 'A entre 0 y B']] }],
+  calc: (I, V) => ({ r: cadaUno([I.a, I.b], (a, b) => +({ '>': a > b + 1e-9, '>=': a >= b - 1e-9, '<': a < b - 1e-9, '<=': a <= b + 1e-9, '=': Math.abs(a - b) < 1e-6, '!=': Math.abs(a - b) >= 1e-6, entre: a >= 0 && a <= b }[V.op])) }),
+});
+comp('si', {
+  n: 'Si', cat: 'param', ico: '⑂', desc: 'Si la condición vale distinto de 0 (por ejemplo, 1 de «Comparar»), da lo que llega a «Sí»; si vale 0, lo de «No». Sirve para números, tableros, piezas o muebles enteros. Con una lista de condiciones, elige elemento a elemento.',
+  ent: [{ k: 'c', n: 'Condición', t: 'num', def: 1, lista: true }, { k: 'si', n: 'Sí', t: 'cualq', lista: true, multi: true, opc: true }, { k: 'no', n: 'No', t: 'cualq', lista: true, multi: true, opc: true }],
+  sal: [{ k: 'r', n: 'Resultado', t: 'cualq' }],
+  calc(I, V, ctx) {
+    const c = I.c, si = I.si || [], no = I.no || [];
+    if (!c.length) return { r: [] };
+    if (c.length === 1) return { r: c[0] ? si : no };
+    // varias condiciones: elemento a elemento (la lista más larga manda)
+    return { r: cadaUno([c, si.length ? si : [null], no.length ? no : [null]], (k, a, b) => k ? a : b).filter(x => x != null) };
+  },
+});
 comp('expresion', {
-  n: 'Expresión', cat: 'param', ico: 'ƒ', desc: 'Calcula una fórmula con x, y, z. Por ejemplo «(x − 2*19) / 3». Admite min, max, round, floor, ceil, abs, sqrt.',
+  n: 'Expresión', cat: 'param', ico: 'ƒ', desc: 'Calcula una fórmula con x, y, z. Por ejemplo «(x − 2*19) / 3». Admite min, max, round, floor, ceil, abs, sqrt; comparaciones (x > 600 da 1 o 0), «x > 600 ? 2 : 1» y si(x > 600; 2; 1).',
   ent: [{ k: 'x', n: 'x', t: 'num', def: 0 }, { k: 'y', n: 'y', t: 'num', def: 0 }, { k: 'z', n: 'z', t: 'num', def: 0 }],
   sal: [{ k: 'r', n: 'Resultado', t: 'num' }],
   aj: [{ k: 'expr', n: 'Fórmula', tipo: 'txt', def: 'x / 2' }],
@@ -354,21 +375,25 @@ function marcoFrente(h, montaje, g, t) {
 const ABRE = 100 * Math.PI / 180;
 comp('puertas', {
   n: 'Puertas', cat: 'mueble', ico: '◫', desc: 'Una o dos puertas sobre el hueco, o una abatible. «Exterior»: tapan los cantos del mueble; «Interior»: quedan dentro, enrasadas. Holgura: separación entre puertas (y la mitad en los bordes).',
-  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }],
+  ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'tablero', n: 'Tablero', t: 'tablero' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }, { k: 'cuantas', n: 'Cuántas (0, 1, 2)', t: 'num', lista: true, def: '', ph: 'ajuste' }],
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'num', n: 'Puertas', tipo: 'sel', def: '2', ops: [['2', 'Dos puertas'], ['1i', 'Una, bisagras a la izquierda'], ['1d', 'Una, bisagras a la derecha'], ['arriba', 'Abatible hacia arriba'], ['abajo', 'Abatible hacia abajo']] },
     { k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasada)']] },
     { k: 'hoja', n: 'Hoja', tipo: 'sel', def: 'tablero', ops: [['tablero', 'Tablero'], ['vitrina', 'Vitrina: marco con cristal'], ['cristal', 'Cristal templado (sin marco)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
-    return enHuecos(I, ctx, [I.tablero, I.hol], (h, tb, g) => {
+    const cu = (I.cuantas || []).filter(v => isFinite(v)).map(v => ({ c: v })); // (envuelto: cadaUno pasa más argumentos)
+    return enHuecos(I, ctx, [I.tablero, I.hol].concat(cu.length ? [cu] : []), (h, tb, g, cc) => {
       const piezas = [];
+      // «Cuántas» (si llega un número) manda sobre el ajuste: 0 = ninguna, 1 = una (con las bisagras del ajuste), 2 = dos
+      let num = V.num;
+      if (cc && typeof cc === 'object') { const c = Math.round(cc.c); if (c <= 0) return { piezas, huecos: [h] }; num = c >= 2 ? '2' : ['1d', 'arriba', 'abajo'].includes(V.num) ? V.num : '1i'; }
       const t = tb.grosor, m = marcoFrente(h, V.montaje, g, t), zf = m.z0 + t, zpiv = V.montaje === 'interior' ? zf : m.z0;
       if (m.x1 - m.x0 < 60 || m.y1 - m.y0 < 60) ctx.error('El hueco es demasiado pequeño para una puerta');
       const hojas = [];
-      if (V.num === '2') { const xm = (m.x0 + m.x1) / 2; hojas.push({ x0: m.x0, x1: xm - g / 2, bis: 'i' }, { x0: xm + g / 2, x1: m.x1, bis: 'd' }); }
-      else if (V.num === '1d') hojas.push({ x0: m.x0, x1: m.x1, bis: 'd' });
-      else if (V.num === 'arriba' || V.num === 'abajo') hojas.push({ x0: m.x0, x1: m.x1, bis: V.num });
+      if (num === '2') { const xm = (m.x0 + m.x1) / 2; hojas.push({ x0: m.x0, x1: xm - g / 2, bis: 'i' }, { x0: xm + g / 2, x1: m.x1, bis: 'd' }); }
+      else if (num === '1d') hojas.push({ x0: m.x0, x1: m.x1, bis: 'd' });
+      else if (num === 'arriba' || num === 'abajo') hojas.push({ x0: m.x0, x1: m.x1, bis: num });
       else hojas.push({ x0: m.x0, x1: m.x1, bis: 'i' });
       const H_ = m.y1 - m.y0;
       for (const o of hojas) {
