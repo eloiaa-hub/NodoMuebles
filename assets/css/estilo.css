@@ -228,3 +228,4 @@ p.ok{color:#2c8c46;font-weight:600;padding:12px 0}
 .pie3d label{white-space:nowrap}.pie3d input[type=range]{width:90px}
 .presu input[type=number]{width:72px;text-align:right}.presu .conceptoX{width:260px}.presu tr.grupo td{font-weight:600;background:var(--fondo2,rgba(0,0,0,.04))}.presu tfoot td{text-align:right}.presu tfoot td:first-child{text-align:right}.presu tr.total td{font-size:1.1em;border-top:2px solid var(--borde)}
 .presu .dcha{float:right}
+.barra .marca .aPortal{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;border-radius:6px;padding:2px 4px;margin:-2px -4px}.barra .marca .aPortal:hover{background:rgba(127,127,127,.15)}.barra .marca .aPortal:hover b{text-decoration:underline}
