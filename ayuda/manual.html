@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Nodo-Muebles</h1>
-  <p>Manual de uso · versión 0.16 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.17 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -185,6 +185,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>⊸ Barra de colgar</td><td>Mueble o hueco, En huecos, Bajo el techo, Diámetro → Mueble, Piezas</td><td>Barra para perchas a lo ancho del hueco (Ø25 por defecto, a 60 mm del techo del hueco), con dos soportes. Avisa si el hueco tiene menos de 500 mm de fondo o es bajo. El hueco queda ocupado.</td></tr>
 <tr><td>⇄ Puertas correderas</td><td>Mueble o hueco, En huecos, Tablero, Hojas, Solape → Mueble, Piezas, Hueco detrás</td><td>Hojas que se deslizan en dos carriles dentro del hueco, con perfil arriba y abajo, solapadas. Hoja de tablero, vitrina o cristal. Da el hueco de detrás (todo el alto y menos fondo) para seguir con divisiones, baldas, barra o cajones interiores: ponla justo después de la Caja. Con 🚪 Abrir se ven deslizarse las hojas de atrás.</td></tr>
 <tr><td>⦿ Uniones</td><td>Mueble, Separación máx., Distancia al borde → Piezas</td><td>Pone taladros donde el canto de una pieza toca la cara de otra: espigas Ø8, minifix (en los extremos, con espigas entre medias) o tornillos Ø4 pasantes. También cazoletas Ø35 en las puertas con sus placas en el costado, y soportes Ø5 para las baldas móviles. Va al final de la cadena, antes del nodo Mueble.</td></tr>
+<tr><td>✎ Piezas de Boceto</td><td>→ Piezas</td><td>Las piezas de un proyecto de Boceto a Render 3D, tal cual (sin parámetros); «📂 Proyecto» lo carga. Ver el apartado 16.</td></tr>
 <tr><td>⧉ Ensambles</td><td>Mueble, Grueso espiga, Largo espiga, Hombros, Colas por esquina → Piezas</td><td>Ensambles de madera maciza, como los del <a href="https://eloiaa-hub.github.io/Ensambles-Dossier/">dossier de ensambles</a>. <b>Patas</b>: cada faldón, travesaño o listón que llega con su testa a una pata se une con <b>caja y espiga</b> (ciega, pasante, con retalón o doble) o con <b>tarugos</b> Ø10. <b>Cajones</b>: las esquinas de la caja (delantera y trasera contra los laterales) con <b>cola de milano pasante</b> (pendiente 1:6 o 1:8), con <b>cola de milano oculta por delante</b> o con <b>ensamble de dedos</b>. En los cajones <b>sin frente aparte</b>, las colas de los laterales entran en el frente: con «oculta por delante» (a media madera) el frente guarda un labio de un tercio de su grueso y por delante no se ve nada; con la pasante o los dedos se ven en el frente. Detrás, la trasera va siempre con cola pasante (o dedos). Las medidas salen del <b>grosor</b> y el <b>ancho</b> de cada pieza: la espiga es de un tercio del grosor (redondeado a un escoplo par) y del ancho menos los hombros, y entra dos tercios de la pata; el número de colas sale del alto del cajón. Escribe un número para cambiar cualquiera. Ponlo antes de «Uniones»: así Uniones no pone espigas donde ya hay ensamble.</td></tr>
 <tr><td>⊓ Mesa</td><td>Largo, Ancho, Alto, Tablero tapa, Madera patas, Sección pata, Alto faldón, Vuelo tapa, Patas abiertas (°) → Mueble, Piezas</td><td>Mesa de bastidor: tapa, cuatro patas de madera maciza y cuatro faldones entre las patas (10 mm metidos respecto a la cara de la pata). Las patas se pueden abrir hacia fuera hasta 15°; se alargan para seguir llegando al suelo.</td></tr>
 <tr><td>⑁ Silla</td><td>Ancho, Fondo, Alto asiento, Alto total, Tablero asiento, Madera, Sección pata, Respaldo (°) → Mueble, Piezas</td><td>Silla de bastidor: patas delanteras, patas traseras hasta el respaldo e inclinadas hacia atrás (con el faldón trasero y los dos listones del respaldo), faldones, travesaños laterales y asiento.</td></tr>
@@ -313,7 +314,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>OBJ</td><td>Malla 3D de todas las piezas (cada pieza es un objeto, con su material), en mm, Y hacia arriba.</td><td>Blender, SketchUp, Rhino, Fusion, SolidCraft…</td></tr>
 <tr><td>OBJ con materiales (.zip)</td><td>El .obj y el .mtl con los colores.</td><td>Igual, con colores.</td></tr>
 <tr><td>STEP</td><td>Un sólido por pieza (B-rep, en mm), con el nombre de la pieza. Las piezas redondas van como prismas de 32 lados.</td><td>SolidCraft, FreeCAD, Fusion, SolidWorks, Onshape… (se pueden editar como sólidos, no como malla).</td></tr>
-<tr><td>Proyecto para Boceto a Render 3D</td><td>Las piezas en cm con sus materiales; cada puerta y cada cajón en un grupo que se abre.</td><td>Abrir con «📂 Abrir» en Boceto a Render 3D, para el render, los ensambles o las piezas inclinadas.</td></tr>
+<tr><td>Proyecto para Boceto a Render 3D</td><td>Las piezas en cm con sus materiales; cada puerta y cada cajón en un grupo que se abre. Lleva también los nodos, para la vuelta (apartado 16).</td><td>Abrir con «📂 Abrir» en Boceto a Render 3D, para el render, la lámina o MUEBLECAD.</td></tr>
 <tr><td>Plano de taller para MUEBLECAD 2D</td><td>Las vistas, las piezas con material, grueso, veta, cantos por lado y taladros, las aperturas de las puertas y la lista de herrajes.</td><td>Abrir con «Abrir» en MUEBLECAD 2D: hace la lámina de conjunto y la de piezas para acotar y presupuestar.</td></tr>
 <tr><td>STL</td><td>Malla binaria de todo el mueble, en mm.</td><td>Impresión 3D de maquetas (escala en el programa de impresión), visores 3D.</td></tr>
 <tr><td>Plano en DXF</td><td>Las vistas, cotas, textos y el cajetín, en capas (CONTORNO, OCULTAS, COTAS, TEXTO, MARCO), DXF R12. Dibujado a tamaño real: la hoja A3 sale a la escala del plano.</td><td>LibreCAD, AutoCAD, QCAD…</td></tr>
@@ -329,8 +330,15 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 </table>
 <p>Las exportaciones salen siempre con el mueble cerrado (sin abrir puertas ni cajones).</p>
 
-<h2 id="guardar">16. Guardar y abrir</h2>
+<h2 id="guardar">16. Guardar y abrir (también proyectos de Boceto)</h2>
 <p><b>💾 Guardar</b> descarga un archivo <code>.muebles.json</code> con los nodos, los cables y los valores: es el diseño editable. <b>📂 Abrir</b> lo vuelve a cargar. Además, el programa guarda solo el último diseño en el navegador, pero eso se pierde si se borran los datos del navegador o se cambia de ordenador.</p>
+<h3>Ida y vuelta con Boceto a Render 3D</h3>
+<ul>
+  <li><b>De aquí a Boceto</b>: Exportar → Proyecto para Boceto a Render 3D. Ábrelo en Boceto con «📂 Abrir» para el render, la escena, la lámina o MUEBLECAD. El archivo lleva escondida una copia de los nodos y Boceto la conserva al guardar con 💾.</li>
+  <li><b>De vuelta</b>: abre aquí con <b>📂 Abrir</b> el <code>.boceto3d.json</code> que guardaste en Boceto. Si en Boceto solo cambiaste el aspecto (materiales, escena, luz, render), <b>se recuperan los nodos</b> tal cual. Si cambiaste piezas (medidas, posiciones, piezas nuevas o borradas), el programa pregunta qué quieres: los <b>nodos originales</b> (paramétricos, sin los cambios de Boceto) o las <b>piezas de Boceto</b> (con los cambios, sin parámetros).</li>
+  <li><b>Un proyecto hecho en Boceto</b> también se abre con 📂 Abrir: sus piezas entran en el nodo <b>✎ Piezas de Boceto</b>, conectado a la salida. Detrás se le pueden poner Uniones, Ensambles, Mover… y sacar despiece, corte, G-code, etiquetas, presupuesto o instrucciones de montaje. El nodo también está en la pestaña Mueble, con su botón «📂 Proyecto».</li>
+  <li>De Boceto se pasan las medidas y posiciones (cm → mm), los materiales (los que no hay aquí, al más parecido: los lacados por su color), las piezas cilíndricas, las inclinadas, los contornos dibujados en la cara grande de la pieza (con sus huecos), los redondeos de las esquinas y las puertas y cajones que se abren. El papel de cada pieza (lateral, balda, puerta, pata…) se deduce de su nombre. No se pasan los cortes en ángulo, los ingletes, los redondeos de canto ni los ensambles de Boceto: el nodo avisa de lo que se ha simplificado.</li>
+</ul>
 
 <h2 id="teclas">17. Atajos de teclado</h2>
 <table>
@@ -358,12 +366,12 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <h2 id="limites">19. Límites de esta versión</h2>
 <ul>
-  <li>Muebles de caja y de bastidor con piezas rectas; las inclinadas solo como patas y respaldos. Aún no hay piezas curvas (frentes curvos, tapas redondeadas) ni ensambles de carpintería (están en Boceto a Render 3D).</li>
+  <li>Muebles de caja y de bastidor con piezas rectas; las inclinadas solo como patas y respaldos. Las piezas con forma y los ensambles se cuentan por su rectángulo en el plano de conjunto.</li>
   <li>Los taladros de canto no salen en el G-code (necesitan taladro horizontal).</li>
   <li>Las listas son planas (no hay «árboles de datos» como en Grasshopper).</li>
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Nodo-Muebles · versión 0.16 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Nodo-Muebles · versión 0.17 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

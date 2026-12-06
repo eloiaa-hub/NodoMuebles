@@ -75,6 +75,7 @@ function perfilPieza(p) {
       else if (pasa) huecos.push(rectRedondo(u0, v0, u1, v1, r).reverse());
       else cajeados.push({ pts: rectRedondo(u0, v0, u1, v1, r), prof: redondo(g1 - g0, 1), cara: g1 >= mn[E.g] + T - .01 ? 'A' : 'B', u0, v0, u1, v1, abierto: borde >= 0 });
     } else if (m.t === 'contorno' && m.pts.length > 2) contorno = m.pts.map(loc);
+    else if (m.t === 'hueco' && m.pts.length > 2) { const h = m.pts.map(loc); huecos.push(areaPoligono(h) > 0 ? h.reverse() : h); } // agujero de forma libre (contornos de Boceto)
   }
   let ext = contorno || contornoRedondeado(L, A, radios, muescas);
   if (areaPoligono(ext) < 0) ext = ext.slice().reverse();

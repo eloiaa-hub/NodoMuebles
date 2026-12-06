@@ -324,6 +324,33 @@ prueba('ensambles: caja y espiga en la mesa, colas de milano y dedos en los cajo
   cierto(o.milano.huecos === 2 * o.milano.colas && o.milano.largo === 19 && !o.milano.err, 'cola de milano pasante en el frente: ' + JSON.stringify(o.milano));
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('ida y vuelta con Boceto: los nodos se recuperan, cambios en Boceto, proyectos de Boceto', async ctx => {
+  const p = await abrir(ctx, 'aparador');
+  const r = await p.evaluate(() => {
+    const n0 = __app.G().nodos.length, m0 = __app.MODELO().length, pr = __app.proyectoBocetoConNodos();
+    const sin = JSON.parse(JSON.stringify(pr)); sin.piezas.forEach(q => { q.material = 'nogal'; q.acabado = 'brillo'; }); sin.escena = { fondo: 'habitacion' }; // en Boceto solo cambia el aspecto
+    __app.cargarEjemplo('estanteria'); const a = __app.abrirJSON(JSON.stringify(sin), 'Aparador.boceto3d.json');
+    const r1 = { a, modal: !!document.querySelector('#modal'), nodos: __app.G().nodos.length, piezas: __app.MODELO().length };
+    const con = JSON.parse(JSON.stringify(pr)); con.piezas[0].w += 3; con.piezas.push(Object.assign({}, con.piezas[1], { id: 'nueva', nombre: 'Balda extra', y: 40 }));
+    __app.abrirJSON(JSON.stringify(con), 'Aparador.boceto3d.json');
+    return { n0, m0, r1, modal2: document.querySelector('#modal h2') && document.querySelector('#modal h2').textContent };
+  });
+  cierto(r.r1.a === 'boceto' && !r.r1.modal && r.r1.nodos === r.n0 && r.r1.piezas === r.m0, 'vuelta sin cambios de geometría: ' + JSON.stringify(r));
+  cierto(/cambiado en Boceto/.test(r.modal2 || ''), 'aviso de cambios: ' + r.modal2);
+  await p.click('#modal .botonesModal button.primario'); await p.waitForTimeout(150);
+  const b = await p.evaluate(() => { const M = __app.MODELO(); return { tipos: __app.G().nodos.map(n => n.tipo).join(), n: M.length, abre: M.filter(q => q.abre).length, balda: M.some(q => q.nombre === 'Balda extra'), err: __app.comprobar(M).filter(x => x.nivel === 'error').length }; });
+  cierto(b.tipos === 'boceto,salida' && b.n === r.m0 + 1 && b.balda && b.abre > 10, 'piezas de Boceto: ' + JSON.stringify(b));
+  // un proyecto hecho en Boceto: contorno, redondeo, inclinación, grupos
+  const c = await p.evaluate(() => { const pr = { app: 'Boceto a Render 3D', nombre: 'Prueba', grupos: { g1: { nombre: 'Puerta', mov: { tipo: 'izq', valor: 95 } } }, piezas: [
+      { id: 'a', nombre: 'Tapa', forma: 'caja', x: 0, y: 70, z: 0, w: 60, h: 2, d: 40, material: 'sapelli', canto: 1, redondeo: { y: { r: 50, m: '1111' } } },
+      { id: 'b', nombre: 'Pata', forma: 'cilindro', eje: 'y', x: 2, y: 0, z: 2, w: 4, h: 70, d: 4, material: 'roble', inc: { ax: 5, az: -5, piv: 'arriba' } },
+      { id: 'c', nombre: 'Puerta', forma: 'perfil', plano: 'alzado', x: 0, y: 10, z: 38, w: 30, h: 50, d: 1.9, material: 'lacado', color: '#9aa891', grupo: 'g1', contorno: { cw: 10, ch: 10, ext: [[0, 0], [10, 0], [10, 8], [5, 10], [0, 8]], huecos: [[[3, 3], [7, 3], [7, 6], [3, 6]]] } }] };
+    __app.abrirJSON(JSON.stringify(pr), 'prueba.json'); const M = __app.MODELO(), f = q => M.find(x => x.nombre === q), pf = __app.perfilPieza(f('Puerta'));
+    return { n: M.length, tapa: f('Tapa').mat + ' ' + __app.perfilPieza(f('Tapa')).ext.length, pata: f('Pata').forma + ' ' + f('Pata').inc.length, puerta: f('Puerta').mat + ' ' + f('Puerta').abre.t + ' ' + pf.ext.length + '/' + pf.huecos.length, w: f('Tapa').w };
+  });
+  cierto(c.n === 3 && c.w === 600 && /^cerezo \d\d/.test(c.tapa) && c.pata === 'cil 2' && c.puerta === 'lacado_salvia g 5/1', 'proyecto de Boceto: ' + JSON.stringify(c));
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));

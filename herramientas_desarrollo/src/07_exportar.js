@@ -1,7 +1,8 @@
 /* ===================== ABRIR, GUARDAR Y EXPORTAR ===================== */
 function guardarJSON() { descargar(nombreArchivo() + '.muebles.json', JSON.stringify(G, null, 1), 'application/json'); aviso('Guardado: ' + nombreArchivo() + '.muebles.json'); }
-function abrirJSON(txt) {
+function abrirJSON(txt, archivo) {
   const o = JSON.parse(txt);
+  if (!o.nodos && Array.isArray(o.piezas) && (o.app === 'Boceto a Render 3D' || o.piezas.every(p => 'w' in p && 'material' in p))) { abrirProyectoBoceto(o, archivo || ''); return 'boceto'; } // proyecto de Boceto
   if (!['Nodo-Muebles', 'Muebles por Nodos'].includes(o.app) || !Array.isArray(o.nodos)) throw new Error('No es un archivo de Nodo-Muebles');
   const desconocidos = o.nodos.filter(n => !COMP[n.tipo] && n.tipo !== 'modulo').map(n => n.tipo);
   G = Object.assign(grafoVacio(), o); seleccion.clear(); cableSel = null;
@@ -246,7 +247,7 @@ function exportar(tipo) {
     case 'svg': { const pl = generarPlano(MODELO); return descargar(nombreArchivo() + '_plano.svg', svgDeEntidades(pl.ents, pl.esc, pl.hoja), 'image/svg+xml'); }
     case 'csv': return exportarCSV();
     case 'step': descargar(nombreArchivo() + '.step', bytesLatin1(textoSTEP()), 'model/step'); return aviso('STEP en mm: un sólido por pieza (las piezas redondas, como prismas de 32 lados)', 5000);
-    case 'boceto': descargar(nombreArchivo() + '.boceto.json', JSON.stringify(proyectoBoceto()), 'application/json'); return aviso('Ábrelo en Boceto a Render 3D con «📂 Abrir»: puertas y cajones van en grupos que se abren', 6000);
+    case 'boceto': descargar(nombreArchivo() + '.boceto3d.json', JSON.stringify(proyectoBocetoConNodos()), 'application/json'); return aviso('Ábrelo en Boceto a Render 3D con «📂 Abrir». Lleva también los nodos: si lo guardas en Boceto y lo vuelves a abrir aquí, se recuperan', 7000);
     case 'mueblecad': descargar(nombreArchivo() + '.mueblecad.json', JSON.stringify(paqueteMueblecad()), 'application/json'); return aviso('Ábrelo en MUEBLECAD 2D con «Abrir»: hace la lámina de conjunto y la de piezas, con cantos y taladros', 6000);
     case 'png': { if (!contexto3D) return; renderer.render(escena, camara); $('#c3d').toBlob(b => descargar(nombreArchivo() + '_3d.png', b), 'image/png'); return; }
   }

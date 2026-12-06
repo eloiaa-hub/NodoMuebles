@@ -53,6 +53,7 @@ function elementoNodo(n) {
       for (const a of ajs) {
         const v = n.v[a.k] ?? a.def;
         if (a.tipo === 'sel') h += `<label><span>${esc(a.n)}</span><select data-aj="${a.k}">${opcionesDe(a).map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+        else if (a.tipo === 'boceto') { let inf = 'sin proyecto'; try { if (v) { const D = JSON.parse(v); inf = (D.archivo || D.nombre || 'Boceto') + ' · ' + D.piezas.length + ' piezas'; } } catch (e) { } h += `<label><span>${esc(a.n)}</span><button data-bct="${a.k}" title="Abrir un proyecto de Boceto a Render 3D (.json)">📂 Proyecto</button></label><div class="suave infoDxf">${esc(inf)}</div>`; }
         else if (a.tipo === 'dxf') { let inf = 'sin dibujo'; try { if (v) { const D = JSON.parse(v); inf = (D.archivo || 'DXF') + ' · ' + fmt(D.ancho) + '×' + fmt(D.alto) + (D.circ && D.circ.length ? ' · ' + D.circ.length + ' agujeros' : ''); } } catch (e) { } h += `<label><span>${esc(a.n)}</span><button data-dxf="${a.k}" title="Abrir un DXF con el contorno">📂 DXF</button></label><div class="suave infoDxf">${esc(inf)}</div>`; }
         else if (a.tipo === 'txt') h += `<label><span>${esc(a.n)}</span><input data-aj="${a.k}" type="text" spellcheck="false" value="${esc(v)}"></label>`;
       }
@@ -72,6 +73,11 @@ function elementoNodo(n) {
     inp.addEventListener('change', () => guardarDeshacer());
     inp.addEventListener('keydown', ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { const x = parseFloat(inp.value.replace(',', '.')); if (isFinite(x) && !defDe(n).ent.find(p => p.k === inp.dataset.k).lista) { ev.preventDefault(); const d = (ev.shiftKey ? 10 : 1) * (ev.key === 'ArrowUp' ? 1 : -1); inp.value = fmt(x + d).replace(',', '.'); n.v[inp.dataset.k] = inp.value; cambioValores(); guardarDeshacer(); } } });
   });
+  e.querySelectorAll('[data-bct]').forEach(bt => bt.addEventListener('click', ev => {
+    ev.stopPropagation(); const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json,application/json';
+    fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.piezas)) throw new Error('no es un proyecto de Boceto a Render 3D'); n.v[bt.dataset.bct] = JSON.stringify(proyectoMinimo(o, f.name)); guardarDeshacer(); todoCambiado(); aviso(o.piezas.length + ' piezas de «' + (o.nombre || f.name) + '»'); } catch (er) { aviso('No se ha podido leer: ' + er.message, 5000); } };
+    fi.click();
+  }));
   e.querySelectorAll('[data-dxf]').forEach(bt => bt.addEventListener('click', ev => {
     ev.stopPropagation(); const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.dxf';
     fi.onchange = async () => { const f = fi.files[0]; if (!f) return; try { const D = leerContornoDXF(await f.text()); D.archivo = f.name; n.v[bt.dataset.dxf] = JSON.stringify(D); guardarDeshacer(); todoCambiado(); aviso('Contorno de ' + D.pts.length + ' puntos (' + fmt(D.ancho) + ' × ' + fmt(D.alto) + ')'); } catch (er) { aviso('No se ha podido leer el DXF: ' + er.message, 5000); } };
