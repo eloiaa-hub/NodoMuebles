@@ -1,4 +1,4 @@
-NODO-MUEBLES (versión 0.14, de prueba) · Por Eloi A.A.
+NODO-MUEBLES (versión 0.15, de prueba) · Por Eloi A.A.
 ==================================================
 
 Diseño paramétrico de muebles (de caja y de bastidor) con nodos, al estilo de Grasshopper:

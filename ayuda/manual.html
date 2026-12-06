@@ -47,7 +47,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 
 <header class="port">
   <h1>Nodo-Muebles</h1>
-  <p>Manual de uso · versión 0.14 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
+  <p>Manual de uso · versión 0.15 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
 <div class="ind">
@@ -185,6 +185,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <tr><td>⊸ Barra de colgar</td><td>Mueble o hueco, En huecos, Bajo el techo, Diámetro → Mueble, Piezas</td><td>Barra para perchas a lo ancho del hueco (Ø25 por defecto, a 60 mm del techo del hueco), con dos soportes. Avisa si el hueco tiene menos de 500 mm de fondo o es bajo. El hueco queda ocupado.</td></tr>
 <tr><td>⇄ Puertas correderas</td><td>Mueble o hueco, En huecos, Tablero, Hojas, Solape → Mueble, Piezas, Hueco detrás</td><td>Hojas que se deslizan en dos carriles dentro del hueco, con perfil arriba y abajo, solapadas. Hoja de tablero, vitrina o cristal. Da el hueco de detrás (todo el alto y menos fondo) para seguir con divisiones, baldas, barra o cajones interiores: ponla justo después de la Caja. Con 🚪 Abrir se ven deslizarse las hojas de atrás.</td></tr>
 <tr><td>⦿ Uniones</td><td>Mueble, Separación máx., Distancia al borde → Piezas</td><td>Pone taladros donde el canto de una pieza toca la cara de otra: espigas Ø8, minifix (en los extremos, con espigas entre medias) o tornillos Ø4 pasantes. También cazoletas Ø35 en las puertas con sus placas en el costado, y soportes Ø5 para las baldas móviles. Va al final de la cadena, antes del nodo Mueble.</td></tr>
+<tr><td>⧉ Ensambles</td><td>Mueble, Grueso espiga, Largo espiga, Hombros, Colas por esquina → Piezas</td><td>Ensambles de madera maciza, como los del <a href="https://eloiaa-hub.github.io/Ensambles-Dossier/">dossier de ensambles</a>. <b>Patas</b>: cada faldón, travesaño o listón que llega con su testa a una pata se une con <b>caja y espiga</b> (ciega, pasante, con retalón o doble) o con <b>tarugos</b> Ø10. <b>Cajones</b>: las esquinas de la caja (delantera y trasera contra los laterales) con <b>cola de milano pasante</b> (pendiente 1:6 o 1:8) o con <b>ensamble de dedos</b>. Las medidas salen del <b>grosor</b> y el <b>ancho</b> de cada pieza: la espiga es de un tercio del grosor (redondeado a un escoplo par) y del ancho menos los hombros, y entra dos tercios de la pata; el número de colas sale del alto del cajón. Escribe un número para cambiar cualquiera. Ponlo antes de «Uniones»: así Uniones no pone espigas donde ya hay ensamble.</td></tr>
 <tr><td>⊓ Mesa</td><td>Largo, Ancho, Alto, Tablero tapa, Madera patas, Sección pata, Alto faldón, Vuelo tapa, Patas abiertas (°) → Mueble, Piezas</td><td>Mesa de bastidor: tapa, cuatro patas de madera maciza y cuatro faldones entre las patas (10 mm metidos respecto a la cara de la pata). Las patas se pueden abrir hacia fuera hasta 15°; se alargan para seguir llegando al suelo.</td></tr>
 <tr><td>⑁ Silla</td><td>Ancho, Fondo, Alto asiento, Alto total, Tablero asiento, Madera, Sección pata, Respaldo (°) → Mueble, Piezas</td><td>Silla de bastidor: patas delanteras, patas traseras hasta el respaldo e inclinadas hacia atrás (con el faldón trasero y los dos listones del respaldo), faldones, travesaños laterales y asiento.</td></tr>
 <tr><td>▔ Encimera</td><td>Mueble, Tablero, vuelos → Piezas</td><td>Un tablero encima, con vuelo delante, a los lados y detrás.</td></tr>
@@ -226,6 +227,8 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li><b>Realista</b>: maderas escaneadas (con su veta y su relieve), luz de estudio y sombras. La veta va a lo largo de la medida mayor de cada pieza.</li>
 </ul>
 <p>Girar: arrastrar con el botón izquierdo. Mover: con el derecho. Acercar: rueda. Botones ¾, Frente, Lado, Arriba y ⤢ (encuadrar). <b>🚪 Abrir</b> abre las puertas y saca los cajones (solo en la vista). <b>Cotas</b> muestra el ancho, el alto y el fondo totales.</p>
+<h3>Ensambles</h3>
+<p>Con el nodo <b>⧉ Ensambles</b>, las espigas y las colas son parte de su pieza: se ven en 3D (en <b>Transparente</b> se ven dentro de la pata), la pieza sale <b>más larga en el despiece y en el corte</b> (con sus espigas) y en la hoja de la pieza se dibujan el taco en fino, el cuerpo y las espigas en grueso, con su medida. Las cajas (mortajas) de las patas se ven como una mancha oscura en la cara y en la hoja de la pata, en línea de trazos. En los laterales de los cajones, los huecos de las colas forman parte del contorno (en el DXF y el G-code, con la pendiente de la cola). En el STEP, cada espiga o cola va como un sólido aparte con el nombre de su pieza. El presupuesto suma un poco de tiempo por cada espiga o cola.</p>
 <h3>Piezas con forma</h3>
 <p>Las esquinas redondeadas, los recortes y los contornos de DXF se ven en 3D (los rebajes, como una mancha oscura en la cara) y salen en las hojas de piezas, en el <b>DXF de piezas</b> (el contorno en la capa del material, los agujeros en <code>CORTE_INTERIOR</code> y los rebajes en <code>CAJEADO_P&lt;profundidad&gt;</code>), en el <b>G-code</b> (rebajes vaciados en zigzag, agujeros por dentro y contorno por fuera, desplazados el radio de la fresa) y en el <b>STEP</b> (sólidos con sus agujeros). En el plano de conjunto, en el despiece y en el corte se cuentan por su rectángulo.</p>
 <h3>Montaje paso a paso</h3>
@@ -361,6 +364,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Nodo-Muebles · versión 0.14 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Nodo-Muebles · versión 0.15 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

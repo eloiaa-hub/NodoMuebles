@@ -300,6 +300,16 @@ function dibujarPieza(ents, f, cx, cy, W, H) {
   const P = (u, v) => [ox + u * k, oy + v * k];
   const rect = pp.forma ? pp.forma.ext.map(([u, v]) => P(u, v)) : [P(0, 0), P(L, 0), P(L, A), P(0, A)];
   const linea = (Q, capa) => Q.forEach((a, i) => ents.push({ t: 'L', a, b: Q[(i + 1) % Q.length], capa }));
+  if (pp.hombros) { // pieza con espigas o colas: el taco en fino, el cuerpo y las espigas en grueso
+    linea([P(0, 0), P(L, 0), P(L, A), P(0, A)], 'EJES'); rect.splice(0, 4, P(pp.hombros[0], 0), P(pp.hombros[1], 0), P(pp.hombros[1], A), P(pp.hombros[0], A));
+    const vistos = new Set();
+    for (const e of pp.ens.filter(e => e.tipo === 'espiga')) {
+      linea([P(e.u0, e.v0), P(e.u1, e.v0), P(e.u1, e.v1), P(e.u0, e.v1)], 'CONTORNO');
+      const t = 'espiga ' + fmt(redondo(e.g, 1)) + ' × ' + fmt(redondo(e.v1 - e.v0, 1)) + ' × ' + fmt(redondo(e.l, 1)); if (!vistos.has(t) && k * (e.v1 - e.v0) > 3) { vistos.add(t); Tx(t, ...P((e.u0 + e.u1) / 2, e.v1), 1.8, 'c'); }
+    }
+  }
+  for (const e of pp.ens.filter(e => e.tipo === 'caja')) { linea([P(e.u0, e.v0), P(e.u1, e.v0), P(e.u1, e.v1), P(e.u0, e.v1)], 'OCULTAS'); }
+  if (pp.ens.some(e => e.tipo === 'caja')) Tx('cajas (mortajas) en línea de trazos', ...P(L / 2, A), 1.8, 'c');
   if (pp.forma) {
     if (pp.forma.ext.length > 4 || pp.forma.huecos.length) linea([P(0, 0), P(L, 0), P(L, A), P(0, A)], 'EJES'); // el rectángulo de corte, fino
     pp.forma.huecos.forEach(h => linea(h.map(([u, v]) => P(u, v)), 'CONTORNO'));

@@ -31,9 +31,11 @@ const txtCantos = c => c.t ? (c.L || c.A ? `L${c.L} A${c.A} · ${String(c.t).rep
 /* ---------- uniones: busca las piezas que se tocan canto con cara y les pone taladros ---------- */
 const TALADRO = {
   espiga: { n: 'Espiga Ø8 × 35', d: 8 }, minifix: { n: 'Minifix Ø15', d: 15 }, perno: { n: 'Perno de minifix', d: 5 }, pasoperno: { n: 'Paso del perno Ø8', d: 8 }, tornillo: { n: 'Tornillo Ø4', d: 4 }, piloto: { n: 'Taladro guía Ø3', d: 3 },
-  cazoleta: { n: 'Cazoleta de bisagra Ø35', d: 35 }, placa: { n: 'Placa de bisagra', d: 5 }, soporte: { n: 'Soporte de balda Ø5', d: 5 },
+  cazoleta: { n: 'Cazoleta de bisagra Ø35', d: 35 }, placa: { n: 'Placa de bisagra', d: 5 }, soporte: { n: 'Soporte de balda Ø5', d: 5 }, tarugo: { n: 'Tarugo Ø10 × 40', d: 10 },
 };
 const unibles = p => p.forma !== 'cil' && !p.movil && !(p.inc && p.inc.length) && !['tirador', 'pata', 'trasera', 'puerta', 'frente', 'fondocajon', 'marco', 'cristal', 'corredera', 'perfil', 'barra', 'suplemento'].includes(p.rol);
+// dos piezas ya unidas con un ensamble: una saliente de una cae dentro de la otra
+const ensambladas = (A, B) => [[A, B], [B, A]].some(([p, q]) => (p.mec || []).some(m => m.t === 'saliente' && [0, 1, 2].every(i => Math.min(m.b[i], max3(q)[i]) - Math.max(m.a[i], min3(q)[i]) > .1)));
 function uniones(piezas, V, sep, borde, ctx) {
   const P = piezas.map(p => Object.assign({}, p, { taladros: (p.taladros || []).slice() })), E = 0.05;
   const bb = cajaDe(P), centro = bb ? [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, (bb.z0 + bb.z1) / 2] : [0, 0, 0];
@@ -45,6 +47,7 @@ function uniones(piezas, V, sep, borde, ctx) {
     for (const B of P) {
       if (A === B || !unibles(B)) continue;
       const eB = ejesPieza(B), b0 = min3(B), b1 = max3(B);
+      if (ensambladas(A, B)) continue; // ya van con espiga o colas (nodo Ensambles)
       for (let k = 0; k < 3; k++) {
         if (eB.g !== k || eA.g === k) continue; // el canto de A apoya en la cara de B
         let lado = 0;
@@ -125,6 +128,7 @@ function herrajesDeTaladros(piezas) {
   if (c.minifix) r.push({ nombre: 'Minifix (excéntrica + perno)', n: c.minifix, medidas: 'Ø15', mat: 'Zamak' });
   if (c.tornillo) r.push({ nombre: 'Tornillo de tablero', n: c.tornillo, medidas: '4 × 40', mat: 'Acero' });
   if (c.cazoleta) r.push({ nombre: 'Bisagra de cazoleta', n: c.cazoleta, medidas: 'Ø35', mat: 'Acero' });
+  if (c.tarugo) r.push({ nombre: 'Tarugo Ø10 × 40', n: Math.round(c.tarugo / 2), medidas: 'Ø10 × 40', mat: 'Haya' });
   if (c.soporte) r.push({ nombre: 'Soporte de balda', n: c.soporte, medidas: 'Ø5', mat: 'Acero' });
   return r;
 }
@@ -133,7 +137,7 @@ function herrajesDeTaladros(piezas) {
 function piezaPlana(p, final) { // final: medidas terminadas (sin descontar el canto)
   const E = ejesPieza(p), C = final ? Object.assign(medidasPieza(p), { cantos: cantosPieza(p) }) : medidasCorte(p), mn = min3(p), t = !final && C.cantos.t >= 1 ? C.cantos.t : 0;
   const tiene = (k, s) => C.cantos.caras.some(([kk, ss]) => kk === k && ss === s);
-  const du0 = tiene(E.l, -1) ? t : 0, dv0 = tiene(E.a, -1) ? t : 0;
+  const du0 = (tiene(E.l, -1) ? t : 0) - salientesLargo(p).menos, dv0 = tiene(E.a, -1) ? t : 0;
   const tal = (p.taladros || []).map(h => {
     const u = h.c[E.l] - mn[E.l] - du0, v = h.c[E.a] - mn[E.a] - dv0;
     if (h.n[E.g]) return { u, v, d: h.d, prof: h.prof, tipo: h.tipo, pasante: h.pasante, cara: h.n[E.g] < 0 ? 'A' : 'B' };
@@ -143,7 +147,14 @@ function piezaPlana(p, final) { // final: medidas terminadas (sin descontar el c
   const nA = tal.filter(h => h.cara === 'A').length, nB = tal.filter(h => h.cara === 'B').length, volteada = nB > nA;
   if (volteada) tal.forEach(h => { h.v = C.ancho - h.v; if (h.cara === 'A') h.cara = 'B'; else if (h.cara === 'B') h.cara = 'A'; else h.dv = -h.dv; });
   const pf = perfilPieza(p), forma = pf ? perfilPlano(pf, du0, dv0, C.ancho, volteada) : null;
-  return { largo: C.largo, ancho: C.ancho, grueso: C.grueso, taladros: tal, cantos: C.cantos, volteada, forma };
+  // ensambles: espigas y colas (lo que sobresale) y cajas de las piezas macizas, en u, v
+  const ens = (p.mec || []).filter(m => m.t === 'saliente' || (m.t === 'caja' && p.macizo)).map(m => {
+    const u0 = m.a[E.l] - mn[E.l] - du0, u1 = m.b[E.l] - mn[E.l] - du0; let v0 = m.a[E.a] - mn[E.a] - dv0, v1 = m.b[E.a] - mn[E.a] - dv0;
+    if (volteada) [v0, v1] = [C.ancho - v1, C.ancho - v0];
+    return { tipo: m.t === 'saliente' ? 'espiga' : 'caja', u0: clamp(u0, 0, C.largo), u1: clamp(u1, 0, C.largo), v0: clamp(v0, 0, C.ancho), v1: clamp(v1, 0, C.ancho), g: m.b[E.g] - m.a[E.g], l: m.b[E.l] - m.a[E.l] };
+  });
+  const sl = salientesLargo(p);
+  return { largo: C.largo, ancho: C.ancho, grueso: C.grueso, taladros: tal, cantos: C.cantos, volteada, forma, ens, hombros: sl.menos || sl.mas ? [sl.menos, C.largo - sl.mas] : null };
 }
 const nCapa = v => String(redondo(v, 1)); // con punto decimal: los nombres de capa no admiten comas en algunos CAM
 const capaTaladro = h => h.cara === 'canto' ? `CANTO_D${nCapa(h.d)}_P${nCapa(h.prof)}` : h.pasante ? `TALADRO_D${nCapa(h.d)}_PASANTE` : `TALADRO_D${nCapa(h.d)}_P${nCapa(h.prof)}${h.cara === 'B' ? '_CARA_B' : ''}`;

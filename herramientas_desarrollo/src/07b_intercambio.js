@@ -43,7 +43,9 @@ function textoSTEP() {
   const ejes = E(`AXIS2_PLACEMENT_3D('',${pto([0, 0, 0])},${dir([0, 0, 1])},${dir([1, 0, 0])})`);
   const solidos = [], cuenta = {};
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(...a), nrm = a => { const l = len(a) || 1; return a.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  for (const p of MODELO) {
+  // las espigas y colas (salientes) van como sólidos aparte, con el nombre de su pieza
+  const conSal = p => [p].concat((p.mec || []).filter(m => m.t === 'saliente').map(m => ({ nombre: p.nombre + ' (espiga)', mat: p.mat, rol: p.rol, inc: p.inc, x: m.a[0], y: m.a[1], z: m.a[2], w: m.b[0] - m.a[0], h: m.b[1] - m.a[1], d: m.b[2] - m.a[2] })));
+  for (const p of MODELO.flatMap(conSal)) {
     const { V, F, orientado } = poliedroPieza(p), cen = V.reduce((a, v) => a.map((x, i) => x + v[i] / V.length), [0, 0, 0]);
     const vp = V.map(v => E(`VERTEX_POINT('',${pto(v)})`)), aristas = new Map(), caras = [];
     for (let cara of F) {

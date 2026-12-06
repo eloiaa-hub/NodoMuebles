@@ -44,21 +44,24 @@ const rectRedondo = (u0, v0, u1, v1, r) => redondearPoligono([[u0, v0, r], [u1, 
 function contornoRedondeado(L, A, radios, muescas) {
   const V = [], en = b => muescas.filter(m => m.borde === b);
   V.push([0, 0, radios[0]]);
-  for (const m of en(0).sort((a, b) => a.u0 - b.u0)) V.push([m.u0, 0, 0], [m.u0, m.v1, m.r], [m.u1, m.v1, m.r], [m.u1, 0, 0]);
+  const dx = (m, prof) => m.cola ? Math.min(prof / m.cola, (m.borde % 2 ? m.v1 - m.v0 : m.u1 - m.u0) / 3) : 0; // cola de milano: la muesca, más estrecha en el borde
+  for (const m of en(0).sort((a, b) => a.u0 - b.u0)) { const d = dx(m, m.v1); V.push([m.u0 + d, 0, 0], [m.u0, m.v1, m.r], [m.u1, m.v1, m.r], [m.u1 - d, 0, 0]); }
   V.push([L, 0, radios[1]]);
-  for (const m of en(1).sort((a, b) => a.v0 - b.v0)) V.push([L, m.v0, 0], [m.u0, m.v0, m.r], [m.u0, m.v1, m.r], [L, m.v1, 0]);
+  for (const m of en(1).sort((a, b) => a.v0 - b.v0)) { const d = dx(m, L - m.u0); V.push([L, m.v0 + d, 0], [m.u0, m.v0, m.r], [m.u0, m.v1, m.r], [L, m.v1 - d, 0]); }
   V.push([L, A, radios[2]]);
-  for (const m of en(2).sort((a, b) => b.u1 - a.u1)) V.push([m.u1, A, 0], [m.u1, m.v0, m.r], [m.u0, m.v0, m.r], [m.u0, A, 0]);
+  for (const m of en(2).sort((a, b) => b.u1 - a.u1)) { const d = dx(m, A - m.v0); V.push([m.u1 - d, A, 0], [m.u1, m.v0, m.r], [m.u0, m.v0, m.r], [m.u0 + d, A, 0]); }
   V.push([0, A, radios[3]]);
-  for (const m of en(3).sort((a, b) => b.v1 - a.v1)) V.push([0, m.v1, 0], [m.u1, m.v1, m.r], [m.u1, m.v0, m.r], [0, m.v0, 0]);
+  for (const m of en(3).sort((a, b) => b.v1 - a.v1)) { const d = dx(m, m.u1); V.push([0, m.v1 - d, 0], [m.u1, m.v1, m.r], [m.u1, m.v0, m.r], [0, m.v0 + d, 0]); }
   return redondearPoligono(V);
 }
 function perfilPieza(p) {
-  if (!p.mec || !p.mec.length || p.forma === 'cil' || (p.inc && p.inc.length)) return null;
+  if (!p.mec || p.forma === 'cil' || (p.inc && p.inc.length)) return null;
+  const utiles = p.mec.filter(m => m.t !== 'saliente' && !(p.macizo && m.t === 'caja')); // las cajas de las patas macizas no cambian el contorno
+  if (!utiles.length) return null;
   const E = ejesPieza(p), mn = min3(p), T3 = tam3(p), L = T3[E.l], A = T3[E.a], T = T3[E.g], loc = c => [c[E.l] - mn[E.l], c[E.a] - mn[E.a]];
   const radios = [0, 0, 0, 0], huecos = [], cajeados = [], muescas = [];
   let contorno = null;
-  for (const m of p.mec) {
+  for (const m of utiles) {
     if (m.t === 'radio') { const [u, v] = loc(m.c), k = u < L / 2 ? (v < A / 2 ? 0 : 3) : (v < A / 2 ? 1 : 2); radios[k] = clamp(m.r, 0, Math.min(L, A) / 2 - .5); }
     else if (m.t === 'circ') { const [u, v] = loc(m.c), r = m.d / 2, n = 32; if (u - r > 0 && u + r < L && v - r > 0 && v + r < A) huecos.push([...Array(n)].map((_, i) => [u + r * Math.cos(-i / n * 2 * Math.PI), v + r * Math.sin(-i / n * 2 * Math.PI)])); }
     else if (m.t === 'caja') {
@@ -67,7 +70,8 @@ function perfilPieza(p) {
       if (u1 - u0 < .5 || v1 - v0 < .5 || g1 - g0 < .1) continue;
       const pasa = g1 - g0 >= T - .01, borde = v0 < .01 ? 0 : u1 > L - .01 ? 1 : v1 > A - .01 ? 2 : u0 < .01 ? 3 : -1;
       const r = clamp(m.r || 0, 0, Math.min(u1 - u0, v1 - v0) / 2 - .01);
-      if (pasa && borde >= 0) muescas.push({ u0, u1, v0, v1, r, borde });
+      if (!pasa && g0 > mn[E.g] + .01 && g1 < mn[E.g] + T - .01) continue; // caja en un canto: no se ve en el contorno
+      if (pasa && borde >= 0) muescas.push({ u0, u1, v0, v1, r, borde, cola: m.cola || 0 });
       else if (pasa) huecos.push(rectRedondo(u0, v0, u1, v1, r).reverse());
       else cajeados.push({ pts: rectRedondo(u0, v0, u1, v1, r), prof: redondo(g1 - g0, 1), cara: g1 >= mn[E.g] + T - .01 ? 'A' : 'B', u0, v0, u1, v1, abierto: borde >= 0 });
     } else if (m.t === 'contorno' && m.pts.length > 2) contorno = m.pts.map(loc);

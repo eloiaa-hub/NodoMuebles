@@ -497,6 +497,6 @@ function resumenDato(x) {
 // largo × ancho × grueso de una pieza (el grueso es la medida menor; las piezas verticales llevan el largo en vertical)
 function medidasPieza(p) {
   if (p.forma === 'cil') { const L = p.eje === 'x' ? p.w : p.eje === 'y' ? p.h : p.d, D = p.eje === 'x' ? p.h : p.w; return { largo: L, ancho: D, grueso: D, txt: 'Ø' + fmt(D) + ' × ' + fmt(L) }; }
-  const v = [p.w, p.h, p.d].sort((a, b) => b - a);
+  const v = [p.w, p.h, p.d].sort((a, b) => b - a), sl = p.mec ? salientesLargo(p) : null; if (sl) v[0] += sl.menos + sl.mas; // con las espigas o colas
   return { largo: v[0], ancho: v[1], grueso: v[2], txt: fmt(v[0]) + ' × ' + fmt(v[1]) + ' × ' + fmt(v[2]) };
 }

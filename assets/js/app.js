@@ -4,7 +4,7 @@
 /* ===== 01_base.js ===== */
 /* ===================== BASE: utilidades, materiales, estado, deshacer ===================== */
 const T = window.THREE;
-const VERSION = '0.14';
+const VERSION = '0.15';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const redondo = (v, d = 1) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
 const fmt = v => (Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : String(redondo(v, 1)).replace('.', ','));
@@ -595,7 +595,7 @@ function resumenDato(x) {
 // largo × ancho × grueso de una pieza (el grueso es la medida menor; las piezas verticales llevan el largo en vertical)
 function medidasPieza(p) {
   if (p.forma === 'cil') { const L = p.eje === 'x' ? p.w : p.eje === 'y' ? p.h : p.d, D = p.eje === 'x' ? p.h : p.w; return { largo: L, ancho: D, grueso: D, txt: 'Ø' + fmt(D) + ' × ' + fmt(L) }; }
-  const v = [p.w, p.h, p.d].sort((a, b) => b - a);
+  const v = [p.w, p.h, p.d].sort((a, b) => b - a), sl = p.mec ? salientesLargo(p) : null; if (sl) v[0] += sl.menos + sl.mas; // con las espigas o colas
   return { largo: v[0], ancho: v[1], grueso: v[2], txt: fmt(v[0]) + ' × ' + fmt(v[1]) + ' × ' + fmt(v[2]) };
 }
 
@@ -633,9 +633,11 @@ const txtCantos = c => c.t ? (c.L || c.A ? `L${c.L} A${c.A} · ${String(c.t).rep
 /* ---------- uniones: busca las piezas que se tocan canto con cara y les pone taladros ---------- */
 const TALADRO = {
   espiga: { n: 'Espiga Ø8 × 35', d: 8 }, minifix: { n: 'Minifix Ø15', d: 15 }, perno: { n: 'Perno de minifix', d: 5 }, pasoperno: { n: 'Paso del perno Ø8', d: 8 }, tornillo: { n: 'Tornillo Ø4', d: 4 }, piloto: { n: 'Taladro guía Ø3', d: 3 },
-  cazoleta: { n: 'Cazoleta de bisagra Ø35', d: 35 }, placa: { n: 'Placa de bisagra', d: 5 }, soporte: { n: 'Soporte de balda Ø5', d: 5 },
+  cazoleta: { n: 'Cazoleta de bisagra Ø35', d: 35 }, placa: { n: 'Placa de bisagra', d: 5 }, soporte: { n: 'Soporte de balda Ø5', d: 5 }, tarugo: { n: 'Tarugo Ø10 × 40', d: 10 },
 };
 const unibles = p => p.forma !== 'cil' && !p.movil && !(p.inc && p.inc.length) && !['tirador', 'pata', 'trasera', 'puerta', 'frente', 'fondocajon', 'marco', 'cristal', 'corredera', 'perfil', 'barra', 'suplemento'].includes(p.rol);
+// dos piezas ya unidas con un ensamble: una saliente de una cae dentro de la otra
+const ensambladas = (A, B) => [[A, B], [B, A]].some(([p, q]) => (p.mec || []).some(m => m.t === 'saliente' && [0, 1, 2].every(i => Math.min(m.b[i], max3(q)[i]) - Math.max(m.a[i], min3(q)[i]) > .1)));
 function uniones(piezas, V, sep, borde, ctx) {
   const P = piezas.map(p => Object.assign({}, p, { taladros: (p.taladros || []).slice() })), E = 0.05;
   const bb = cajaDe(P), centro = bb ? [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, (bb.z0 + bb.z1) / 2] : [0, 0, 0];
@@ -647,6 +649,7 @@ function uniones(piezas, V, sep, borde, ctx) {
     for (const B of P) {
       if (A === B || !unibles(B)) continue;
       const eB = ejesPieza(B), b0 = min3(B), b1 = max3(B);
+      if (ensambladas(A, B)) continue; // ya van con espiga o colas (nodo Ensambles)
       for (let k = 0; k < 3; k++) {
         if (eB.g !== k || eA.g === k) continue; // el canto de A apoya en la cara de B
         let lado = 0;
@@ -727,6 +730,7 @@ function herrajesDeTaladros(piezas) {
   if (c.minifix) r.push({ nombre: 'Minifix (excéntrica + perno)', n: c.minifix, medidas: 'Ø15', mat: 'Zamak' });
   if (c.tornillo) r.push({ nombre: 'Tornillo de tablero', n: c.tornillo, medidas: '4 × 40', mat: 'Acero' });
   if (c.cazoleta) r.push({ nombre: 'Bisagra de cazoleta', n: c.cazoleta, medidas: 'Ø35', mat: 'Acero' });
+  if (c.tarugo) r.push({ nombre: 'Tarugo Ø10 × 40', n: Math.round(c.tarugo / 2), medidas: 'Ø10 × 40', mat: 'Haya' });
   if (c.soporte) r.push({ nombre: 'Soporte de balda', n: c.soporte, medidas: 'Ø5', mat: 'Acero' });
   return r;
 }
@@ -735,7 +739,7 @@ function herrajesDeTaladros(piezas) {
 function piezaPlana(p, final) { // final: medidas terminadas (sin descontar el canto)
   const E = ejesPieza(p), C = final ? Object.assign(medidasPieza(p), { cantos: cantosPieza(p) }) : medidasCorte(p), mn = min3(p), t = !final && C.cantos.t >= 1 ? C.cantos.t : 0;
   const tiene = (k, s) => C.cantos.caras.some(([kk, ss]) => kk === k && ss === s);
-  const du0 = tiene(E.l, -1) ? t : 0, dv0 = tiene(E.a, -1) ? t : 0;
+  const du0 = (tiene(E.l, -1) ? t : 0) - salientesLargo(p).menos, dv0 = tiene(E.a, -1) ? t : 0;
   const tal = (p.taladros || []).map(h => {
     const u = h.c[E.l] - mn[E.l] - du0, v = h.c[E.a] - mn[E.a] - dv0;
     if (h.n[E.g]) return { u, v, d: h.d, prof: h.prof, tipo: h.tipo, pasante: h.pasante, cara: h.n[E.g] < 0 ? 'A' : 'B' };
@@ -745,7 +749,14 @@ function piezaPlana(p, final) { // final: medidas terminadas (sin descontar el c
   const nA = tal.filter(h => h.cara === 'A').length, nB = tal.filter(h => h.cara === 'B').length, volteada = nB > nA;
   if (volteada) tal.forEach(h => { h.v = C.ancho - h.v; if (h.cara === 'A') h.cara = 'B'; else if (h.cara === 'B') h.cara = 'A'; else h.dv = -h.dv; });
   const pf = perfilPieza(p), forma = pf ? perfilPlano(pf, du0, dv0, C.ancho, volteada) : null;
-  return { largo: C.largo, ancho: C.ancho, grueso: C.grueso, taladros: tal, cantos: C.cantos, volteada, forma };
+  // ensambles: espigas y colas (lo que sobresale) y cajas de las piezas macizas, en u, v
+  const ens = (p.mec || []).filter(m => m.t === 'saliente' || (m.t === 'caja' && p.macizo)).map(m => {
+    const u0 = m.a[E.l] - mn[E.l] - du0, u1 = m.b[E.l] - mn[E.l] - du0; let v0 = m.a[E.a] - mn[E.a] - dv0, v1 = m.b[E.a] - mn[E.a] - dv0;
+    if (volteada) [v0, v1] = [C.ancho - v1, C.ancho - v0];
+    return { tipo: m.t === 'saliente' ? 'espiga' : 'caja', u0: clamp(u0, 0, C.largo), u1: clamp(u1, 0, C.largo), v0: clamp(v0, 0, C.ancho), v1: clamp(v1, 0, C.ancho), g: m.b[E.g] - m.a[E.g], l: m.b[E.l] - m.a[E.l] };
+  });
+  const sl = salientesLargo(p);
+  return { largo: C.largo, ancho: C.ancho, grueso: C.grueso, taladros: tal, cantos: C.cantos, volteada, forma, ens, hombros: sl.menos || sl.mas ? [sl.menos, C.largo - sl.mas] : null };
 }
 const nCapa = v => String(redondo(v, 1)); // con punto decimal: los nombres de capa no admiten comas en algunos CAM
 const capaTaladro = h => h.cara === 'canto' ? `CANTO_D${nCapa(h.d)}_P${nCapa(h.prof)}` : h.pasante ? `TALADRO_D${nCapa(h.d)}_PASANTE` : `TALADRO_D${nCapa(h.d)}_P${nCapa(h.prof)}${h.cara === 'B' ? '_CARA_B' : ''}`;
@@ -930,21 +941,24 @@ const rectRedondo = (u0, v0, u1, v1, r) => redondearPoligono([[u0, v0, r], [u1, 
 function contornoRedondeado(L, A, radios, muescas) {
   const V = [], en = b => muescas.filter(m => m.borde === b);
   V.push([0, 0, radios[0]]);
-  for (const m of en(0).sort((a, b) => a.u0 - b.u0)) V.push([m.u0, 0, 0], [m.u0, m.v1, m.r], [m.u1, m.v1, m.r], [m.u1, 0, 0]);
+  const dx = (m, prof) => m.cola ? Math.min(prof / m.cola, (m.borde % 2 ? m.v1 - m.v0 : m.u1 - m.u0) / 3) : 0; // cola de milano: la muesca, más estrecha en el borde
+  for (const m of en(0).sort((a, b) => a.u0 - b.u0)) { const d = dx(m, m.v1); V.push([m.u0 + d, 0, 0], [m.u0, m.v1, m.r], [m.u1, m.v1, m.r], [m.u1 - d, 0, 0]); }
   V.push([L, 0, radios[1]]);
-  for (const m of en(1).sort((a, b) => a.v0 - b.v0)) V.push([L, m.v0, 0], [m.u0, m.v0, m.r], [m.u0, m.v1, m.r], [L, m.v1, 0]);
+  for (const m of en(1).sort((a, b) => a.v0 - b.v0)) { const d = dx(m, L - m.u0); V.push([L, m.v0 + d, 0], [m.u0, m.v0, m.r], [m.u0, m.v1, m.r], [L, m.v1 - d, 0]); }
   V.push([L, A, radios[2]]);
-  for (const m of en(2).sort((a, b) => b.u1 - a.u1)) V.push([m.u1, A, 0], [m.u1, m.v0, m.r], [m.u0, m.v0, m.r], [m.u0, A, 0]);
+  for (const m of en(2).sort((a, b) => b.u1 - a.u1)) { const d = dx(m, A - m.v0); V.push([m.u1 - d, A, 0], [m.u1, m.v0, m.r], [m.u0, m.v0, m.r], [m.u0 + d, A, 0]); }
   V.push([0, A, radios[3]]);
-  for (const m of en(3).sort((a, b) => b.v1 - a.v1)) V.push([0, m.v1, 0], [m.u1, m.v1, m.r], [m.u1, m.v0, m.r], [0, m.v0, 0]);
+  for (const m of en(3).sort((a, b) => b.v1 - a.v1)) { const d = dx(m, m.u1); V.push([0, m.v1 - d, 0], [m.u1, m.v1, m.r], [m.u1, m.v0, m.r], [0, m.v0 + d, 0]); }
   return redondearPoligono(V);
 }
 function perfilPieza(p) {
-  if (!p.mec || !p.mec.length || p.forma === 'cil' || (p.inc && p.inc.length)) return null;
+  if (!p.mec || p.forma === 'cil' || (p.inc && p.inc.length)) return null;
+  const utiles = p.mec.filter(m => m.t !== 'saliente' && !(p.macizo && m.t === 'caja')); // las cajas de las patas macizas no cambian el contorno
+  if (!utiles.length) return null;
   const E = ejesPieza(p), mn = min3(p), T3 = tam3(p), L = T3[E.l], A = T3[E.a], T = T3[E.g], loc = c => [c[E.l] - mn[E.l], c[E.a] - mn[E.a]];
   const radios = [0, 0, 0, 0], huecos = [], cajeados = [], muescas = [];
   let contorno = null;
-  for (const m of p.mec) {
+  for (const m of utiles) {
     if (m.t === 'radio') { const [u, v] = loc(m.c), k = u < L / 2 ? (v < A / 2 ? 0 : 3) : (v < A / 2 ? 1 : 2); radios[k] = clamp(m.r, 0, Math.min(L, A) / 2 - .5); }
     else if (m.t === 'circ') { const [u, v] = loc(m.c), r = m.d / 2, n = 32; if (u - r > 0 && u + r < L && v - r > 0 && v + r < A) huecos.push([...Array(n)].map((_, i) => [u + r * Math.cos(-i / n * 2 * Math.PI), v + r * Math.sin(-i / n * 2 * Math.PI)])); }
     else if (m.t === 'caja') {
@@ -953,7 +967,8 @@ function perfilPieza(p) {
       if (u1 - u0 < .5 || v1 - v0 < .5 || g1 - g0 < .1) continue;
       const pasa = g1 - g0 >= T - .01, borde = v0 < .01 ? 0 : u1 > L - .01 ? 1 : v1 > A - .01 ? 2 : u0 < .01 ? 3 : -1;
       const r = clamp(m.r || 0, 0, Math.min(u1 - u0, v1 - v0) / 2 - .01);
-      if (pasa && borde >= 0) muescas.push({ u0, u1, v0, v1, r, borde });
+      if (!pasa && g0 > mn[E.g] + .01 && g1 < mn[E.g] + T - .01) continue; // caja en un canto: no se ve en el contorno
+      if (pasa && borde >= 0) muescas.push({ u0, u1, v0, v1, r, borde, cola: m.cola || 0 });
       else if (pasa) huecos.push(rectRedondo(u0, v0, u1, v1, r).reverse());
       else cajeados.push({ pts: rectRedondo(u0, v0, u1, v1, r), prof: redondo(g1 - g0, 1), cara: g1 >= mn[E.g] + T - .01 ? 'A' : 'B', u0, v0, u1, v1, abierto: borde >= 0 });
     } else if (m.t === 'contorno' && m.pts.length > 2) contorno = m.pts.map(loc);
@@ -1135,6 +1150,160 @@ comp('contorno', {
     return { piezas };
   },
 });
+
+/* ===== 02f_ensambles.js ===== */
+/* ===================== ENSAMBLES DE MADERA MACIZA (los del dossier de ensambles) =====================
+   Bastidores (mesa, silla): cada faldón, travesaño o listón que llega con su testa a la cara de una pata se une con
+   caja y espiga (ciega, pasante, con retalón o doble) o con tarugos.
+   Cajones: las esquinas de la caja (delantera y trasera contra los laterales) con cola de milano pasante o con dedos.
+   Lo que sobresale de una pieza (espigas, colas) va en p.mec como { t: 'saliente', a, b } y hace la pieza más larga en el
+   despiece; lo que se quita (cajas, huecos de las colas) como { t: 'caja', … }. Las medidas salen del grosor y el ancho de
+   cada pieza: espiga de un tercio del grosor y del ancho menos los hombros, colas según el alto del cajón. */
+const ROL_LARGUERO = ['faldon', 'travesano', 'liston'];
+const cajaDePieza = p => ({ mn: min3(p), mx: max3(p) });
+const solapanR = (a0, a1, b0, b1, tol = .6) => Math.min(a1, b1) - Math.max(a0, b0) > tol;
+// en qué extremo (según su eje largo) toca la pieza «r» la cara de la pieza «q»: { k: eje, s: -1|1 } o null
+function testaContra(r, q) {
+  const E = ejesPieza(r), k = E.l, A = cajaDePieza(r), B = cajaDePieza(q), o = [0, 1, 2].filter(i => i !== k);
+  if (!o.every(i => solapanR(A.mn[i], A.mx[i], B.mn[i], B.mx[i]))) return null;
+  if (Math.abs(A.mx[k] - B.mn[k]) < .6) return { k, s: 1 };
+  if (Math.abs(A.mn[k] - B.mx[k]) < .6) return { k, s: -1 };
+  return null;
+}
+const parMm = v => Math.max(4, Math.round(v / 2) * 2); // gruesos de escoplo: 6, 8, 10, 12…
+
+// caja y espiga (y sus variantes) entre un larguero y una pata
+function espigasLarguero(r, q, t, O) {
+  const E = ejesPieza(r), A = cajaDePieza(r), B = cajaDePieza(q), k = t.k, g = E.g, a = E.a;
+  const T = A.mx[g] - A.mn[g], W = A.mx[a] - A.mn[a], fondo = B.mx[k] - B.mn[k];
+  const te = O.grueso > 0 ? O.grueso : parMm(T / 3), h = Math.min(O.hombro, W / 4);
+  const largo = O.tipo === 'pasante' ? fondo : Math.min(O.largo > 0 ? O.largo : Math.round(fondo * 2 / 3), fondo - 3);
+  const cara = t.s > 0 ? A.mx[k] : A.mn[k], fin = cara + t.s * largo, gc = (A.mn[g] + A.mx[g]) / 2;
+  const caja = (a0, a1, L) => { const lo = [0, 0, 0], hi = [0, 0, 0]; lo[k] = Math.min(cara, cara + t.s * L); hi[k] = Math.max(cara, cara + t.s * L); lo[g] = gc - te / 2; hi[g] = gc + te / 2; lo[a] = a0; hi[a] = a1; return { a: lo, b: hi }; };
+  const out = [];
+  if (O.tipo === 'doble') { const w = W - 2 * h, hueco = Math.max(10, w / 3), we = (w - hueco) / 2; out.push(caja(A.mn[a] + h, A.mn[a] + h + we, largo), caja(A.mx[a] - h - we, A.mx[a] - h, largo)); }
+  else if (O.tipo === 'retalon') { const sup = Math.max(h, W / 4); out.push(caja(A.mn[a] + h, A.mx[a] - sup, largo), caja(A.mx[a] - sup, A.mx[a] - h, Math.min(12, largo / 3))); } // el retalón: espiga corta arriba
+  else out.push(caja(A.mn[a] + h, A.mx[a] - h, largo));
+  return { cajas: out.map(c => Object.assign(c, { k, s: t.s })), te, largo, fin };
+}
+// recorta las espigas que se cruzan dentro de la misma pata (la de un larguero llega hasta la cara de la otra)
+function recortarEspigas(lista) {
+  for (let i = 0; i < lista.length; i++) for (let j = 0; j < lista.length; j++) {
+    if (i === j || lista[i].pata !== lista[j].pata) continue;
+    const e = lista[i], f = lista[j], k = e.k, o = [0, 1, 2].filter(x => x !== k);
+    if (!o.every(x => solapanR(e.a[x], e.b[x], f.a[x], f.b[x], 0)) || !solapanR(e.a[k], e.b[k], f.a[k], f.b[k], 0)) continue;
+    if (e.s > 0) e.b[k] = Math.max(e.a[k] + 3, f.a[k] - 1); else e.a[k] = Math.min(e.b[k] - 3, f.b[k] + 1);
+  }
+}
+// colas de milano (o dedos) en una esquina de cajón: «pa» es la tabla de las colas (delantera o trasera, la que llega con su testa), «la» el lateral
+function colasEsquina(pa, la, t, O) {
+  const A = cajaDePieza(pa), B = cajaDePieza(la), k = t.k, y0 = Math.max(A.mn[1], B.mn[1]), y1 = Math.min(A.mx[1], B.mx[1]), H = y1 - y0;
+  let n = O.colas > 0 ? Math.round(O.colas) : clamp(Math.round(H / 45), 1, 6), wp = Math.max(8, Math.round(H * .12));
+  while (n > 1 && (H - n * wp) / (n + 1) < wp) n--;
+  const wt = (H - n * wp) / (n + 1), zk = [0, 1, 2].find(i => i !== k && i !== 1); // eje del grueso de la tabla de colas
+  const sal = [], cajas = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = y0 + wt * (i + 1) + wp * i, a1 = a0 + wp;
+    const lo = [0, 0, 0], hi = [0, 0, 0]; lo[k] = B.mn[k]; hi[k] = B.mx[k]; lo[1] = a0; hi[1] = a1; lo[zk] = A.mn[zk]; hi[zk] = A.mx[zk];
+    sal.push({ t: 'saliente', a: lo.slice(), b: hi.slice() });
+    const lc = lo.slice(), hc = hi.slice(); lc[k] -= 1; hc[k] += 1; // atraviesa el lateral
+    // hacia fuera, hasta el borde del lateral
+    if (Math.abs(A.mn[zk] - B.mn[zk]) < .6) lc[zk] -= 1; else hc[zk] += 1;
+    cajas.push({ t: 'caja', a: lc, b: hc, r: 0, cola: O.tipo === 'milano' ? O.pendiente : 0 });
+  }
+  return { sal, cajas, n };
+}
+
+comp('ensambles', {
+  n: 'Ensambles', cat: 'mueble', ico: '⧉', desc: 'Ensambles de madera maciza. En mesas y sillas, cada faldón o travesaño con su pata: caja y espiga (ciega, pasante, con retalón o doble) o tarugos. En los cajones, las esquinas con cola de milano pasante o con dedos. Las medidas salen del grosor y el ancho de cada pieza (vacío = automático).',
+  ent: [{ k: 'mueble', n: 'Mueble', t: 'piezas', multi: true, lista: true }, { k: 'grueso', n: 'Grueso espiga', t: 'num', def: '', ph: '⅓ grosor' }, { k: 'largo', n: 'Largo espiga', t: 'num', def: '', ph: '⅔ pata' },
+    { k: 'hombro', n: 'Hombros', t: 'num', def: 10 }, { k: 'colas', n: 'Colas por esquina', t: 'num', def: '', ph: 'auto' }],
+  sal: [{ k: 'piezas', n: 'Piezas', t: 'piezas' }],
+  aj: [{ k: 'bastidor', n: 'Patas', tipo: 'sel', def: 'ciega', ops: [['ciega', 'Caja y espiga'], ['pasante', 'Caja y espiga pasante'], ['retalon', 'Caja y espiga con retalón'], ['doble', 'Caja y espiga doble'], ['tarugos', 'Tarugos Ø10'], ['no', 'Sin ensamble']] },
+    { k: 'cajones', n: 'Cajones', tipo: 'sel', def: 'milano', ops: [['milano', 'Cola de milano pasante'], ['dedos', 'Ensamble de dedos'], ['no', 'Sin ensamble']] },
+    { k: 'pend', n: 'Pendiente de las colas', tipo: 'sel', def: '6', ops: [['6', '1:6 (madera blanda)'], ['8', '1:8 (madera dura)']] }],
+  calc(I, V, ctx) {
+    const num = l => (l && l.length && isFinite(l[0]) ? +l[0] : 0);
+    const O = { tipo: V.bastidor, grueso: num(I.grueso), largo: num(I.largo), hombro: Math.max(0, num(I.hombro)), colas: num(I.colas), pendiente: +V.pend };
+    const P = I.mueble.map(p => Object.assign({}, p, { mec: (p.mec || []).slice(), taladros: (p.taladros || []).slice() }));
+    const nombre = p => p.nombre.replace(/ \d+$/, '');
+    let nE = 0, nC = 0;
+    // 1. bastidor: larguero contra pata
+    if (V.bastidor !== 'no') {
+      const patas = P.filter(p => p.rol === 'pata' && p.forma !== 'cil'), espigas = [];
+      for (const r of P.filter(p => ROL_LARGUERO.includes(p.rol) && p.forma !== 'cil')) for (const q of patas) {
+        const t = testaContra(r, q); if (!t) continue;
+        nE++;
+        if (V.bastidor === 'tarugos') { // dos tarugos Ø10 × 40: 25 en la pata y 15 en el larguero
+          const E = ejesPieza(r), A = cajaDePieza(r), a = E.a, g = E.g, cara = t.s > 0 ? A.mx[t.k] : A.mn[t.k], W = A.mx[a] - A.mn[a];
+          for (const f of [.28, .72]) {
+            const c = [0, 0, 0]; c[t.k] = cara; c[g] = (A.mn[g] + A.mx[g]) / 2; c[a] = A.mn[a] + W * f;
+            const n = [0, 0, 0]; n[t.k] = -t.s; r.taladros.push({ c: c.slice(), n: n.slice(), tipo: 'tarugo', d: 10, prof: 17 });
+            const n2 = [0, 0, 0]; n2[t.k] = t.s; q.taladros.push({ c: c.slice(), n: n2, tipo: 'tarugo', d: 10, prof: 25 });
+          }
+          continue;
+        }
+        const e = espigasLarguero(r, q, t, O);
+        for (const c of e.cajas) espigas.push({ a: c.a, b: c.b, k: c.k, s: c.s, r, pata: q });
+      }
+      recortarEspigas(espigas);
+      for (const e of espigas) {
+        e.r.mec.push({ t: 'saliente', a: e.a.slice(), b: e.b.slice() });
+        const a = e.a.slice(), b = e.b.slice(); if (e.s > 0) b[e.k] += 2; else a[e.k] -= 2; // la caja, 2 mm más honda que la espiga (para la cola)
+        if (V.bastidor === 'pasante') { const B = cajaDePieza(e.pata); a[e.k] = B.mn[e.k] - 1; b[e.k] = B.mx[e.k] + 1; }
+        e.pata.mec.push({ t: 'caja', a, b, r: 0 });
+      }
+    }
+    // 2. cajones: delantera y trasera contra los laterales, dentro de la misma caja de cajón
+    if (V.cajones !== 'no') {
+      const grupos = new Map(); for (const p of P) if (p.rol === 'cajon' && p.abre) { const k = JSON.stringify(Object.assign({}, p.abre, { herr: 0 })); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); }
+      for (const g of grupos.values()) for (const pa of g) for (const la of g) {
+        if (pa === la) continue;
+        const t = testaContra(pa, la); if (!t || ejesPieza(la).g !== t.k) continue;
+        const r = colasEsquina(pa, la, t, { tipo: V.cajones, colas: O.colas, pendiente: O.pendiente });
+        pa.mec.push(...r.sal); la.mec.push(...r.cajas); nC++;
+      }
+    }
+    if (!nE && !nC && I.mueble.length) ctx.aviso('No hay ninguna pieza que ensamblar: faldones o travesaños contra patas, o cajones');
+    return { piezas: P };
+  },
+});
+// extremos que sobresalen (espigas, colas) a lo largo de la pieza: lo que hay que añadir al largo de corte
+function salientesLargo(p) {
+  const S = (p.mec || []).filter(m => m.t === 'saliente'); if (!S.length) return { menos: 0, mas: 0 };
+  const E = ejesPieza(p), mn = min3(p), mx = max3(p), k = E.l;
+  return { menos: Math.max(0, mn[k] - Math.min(...S.map(s => s.a[k]))), mas: Math.max(0, Math.max(...S.map(s => s.b[k])) - mx[k]) };
+}
+// 3D: las espigas y colas, pegadas a la geometría de la pieza (en coordenadas centradas)
+function unirSalientes(g, p) {
+  const S = (p.mec || []).filter(m => m.t === 'saliente'); if (!S.length) return g;
+  const c = [p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2], partes = [g.index ? g.toNonIndexed() : g];
+  for (const s of S) { const b = new T.BoxGeometry(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]).toNonIndexed(); b.translate((s.a[0] + s.b[0]) / 2 - c[0], (s.a[1] + s.b[1]) / 2 - c[1], (s.a[2] + s.b[2]) / 2 - c[2]); partes.push(b); }
+  const out = new T.BufferGeometry();
+  for (const at of ['position', 'normal', 'uv']) {
+    const tot = partes.reduce((s, q) => s + q.attributes[at].array.length, 0), arr = new Float32Array(tot); let o = 0;
+    for (const q of partes) { arr.set(q.attributes[at].array, o); o += q.attributes[at].array.length; }
+    out.setAttribute(at, new T.BufferAttribute(arr, partes[0].attributes[at].itemSize));
+  }
+  return out;
+}
+// 3D: cajas (mortajas) y cajeados que no atraviesan, como mancha oscura en la cara por la que entran (sirve en cantos y en piezas inclinadas)
+function mallasCajas(p) {
+  const out = [], mn = min3(p), mx = max3(p), c = [p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2];
+  for (const m of (p.mec || []).filter(m => m.t === 'caja')) {
+    const a = m.a.map((v, i) => Math.max(v, mn[i])), b = m.b.map((v, i) => Math.min(v, mx[i]));
+    if ([0, 1, 2].some(i => b[i] - a[i] < .3)) continue;
+    const E = ejesPieza(p), pasaG = a[E.g] <= mn[E.g] + .01 && b[E.g] >= mx[E.g] - .01;
+    if (pasaG && !p.macizo) continue; // los agujeros y muescas de los tableros ya están en la geometría
+    for (const k of [0, 1, 2]) for (const s of [-1, 1]) {
+      if (!(s < 0 ? a[k] <= mn[k] + .01 : b[k] >= mx[k] - .01)) continue; // solo en las caras que toca
+      const o = [0, 1, 2].filter(i => i !== k), dims = [.01, .01, .01]; dims[o[0]] = b[o[0]] - a[o[0]]; dims[o[1]] = b[o[1]] - a[o[1]];
+      const ms = new T.Mesh(new T.BoxGeometry(...dims), matTaladro('cajeado'));
+      ms.position.set(...[0, 1, 2].map(i => i === k ? (s < 0 ? mn[k] - .3 : mx[k] + .3) - c[k] : (a[i] + b[i]) / 2 - c[i])); out.push(ms);
+    }
+  }
+  return out;
+}
 
 /* ===== 03_motor.js ===== */
 /* ===================== MOTOR: calcula el grafo de nodos ===================== */
@@ -2005,8 +2174,9 @@ function geometriaPieza(p) {
     return g;
   }
   const pf = perfilPieza(p), g = pf ? geometriaPerfil(p, pf) : p.curva ? geometriaCurva(p) : new T.BoxGeometry(p.w, p.h, p.d);
-  uvMadera(g, p);
-  return g;
+  const g2 = unirSalientes(g, p);
+  uvMadera(g2, p);
+  return g2;
 }
 function uvMadera(g, p) {
   const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
@@ -2039,7 +2209,7 @@ function construir3D() {
     else malla.position.set(cx, cy, cz);
     if (p.inc && p.inc.length) { malla.matrixAutoUpdate = false; malla.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
     cont.add(malla);
-    { const pf = perfilPieza(p); if (pf && pf.cajeados.length) mallasCajeados(p, pf).forEach(m => malla.add(m)); }
+    mallasCajas(p).forEach(m => malla.add(m));
     if (verTaladros && p.taladros && p.taladros.length) { // taladros: discos oscuros sobre la cara
       const base = p.abre && p.abre.t === 'g' ? p.abre.p : [0, 0, 0];
       for (const h of p.taladros) {
@@ -2535,6 +2705,16 @@ function dibujarPieza(ents, f, cx, cy, W, H) {
   const P = (u, v) => [ox + u * k, oy + v * k];
   const rect = pp.forma ? pp.forma.ext.map(([u, v]) => P(u, v)) : [P(0, 0), P(L, 0), P(L, A), P(0, A)];
   const linea = (Q, capa) => Q.forEach((a, i) => ents.push({ t: 'L', a, b: Q[(i + 1) % Q.length], capa }));
+  if (pp.hombros) { // pieza con espigas o colas: el taco en fino, el cuerpo y las espigas en grueso
+    linea([P(0, 0), P(L, 0), P(L, A), P(0, A)], 'EJES'); rect.splice(0, 4, P(pp.hombros[0], 0), P(pp.hombros[1], 0), P(pp.hombros[1], A), P(pp.hombros[0], A));
+    const vistos = new Set();
+    for (const e of pp.ens.filter(e => e.tipo === 'espiga')) {
+      linea([P(e.u0, e.v0), P(e.u1, e.v0), P(e.u1, e.v1), P(e.u0, e.v1)], 'CONTORNO');
+      const t = 'espiga ' + fmt(redondo(e.g, 1)) + ' × ' + fmt(redondo(e.v1 - e.v0, 1)) + ' × ' + fmt(redondo(e.l, 1)); if (!vistos.has(t) && k * (e.v1 - e.v0) > 3) { vistos.add(t); Tx(t, ...P((e.u0 + e.u1) / 2, e.v1), 1.8, 'c'); }
+    }
+  }
+  for (const e of pp.ens.filter(e => e.tipo === 'caja')) { linea([P(e.u0, e.v0), P(e.u1, e.v0), P(e.u1, e.v1), P(e.u0, e.v1)], 'OCULTAS'); }
+  if (pp.ens.some(e => e.tipo === 'caja')) Tx('cajas (mortajas) en línea de trazos', ...P(L / 2, A), 1.8, 'c');
   if (pp.forma) {
     if (pp.forma.ext.length > 4 || pp.forma.huecos.length) linea([P(0, 0), P(L, 0), P(L, A), P(0, A)], 'EJES'); // el rectángulo de corte, fino
     pp.forma.huecos.forEach(h => linea(h.map(([u, v]) => P(u, v)), 'CONTORNO'));
@@ -3205,7 +3385,8 @@ const precioHerrDef = nombre => (PRECIO_HERR.find(([r]) => r.test(nombre)) || [0
 function horasAuto(piezas) {
   const tab = piezas.filter(p => !esHerraje(p)), tal = piezas.reduce((s, p) => s + (p.taladros || []).length, 0);
   const frentes = new Set(piezas.filter(p => p.abre).map(p => JSON.stringify(p.abre))).size, forma = piezas.filter(p => p.mec && p.mec.length).length;
-  return redondo(1 + .12 * tab.length + .004 * tal + .3 * frentes + .2 * forma, 1);
+  const ens = piezas.reduce((s, p) => s + (p.mec || []).filter(m => m.t === 'saliente').length, 0); // espigas y colas: a mano o con máquina
+  return redondo(1 + .12 * tab.length + .004 * tal + .3 * frentes + .2 * forma + .15 * ens, 1);
 }
 function calcularPresupuesto() {
   const O = opcPresu(), d = despiece(), L = [], k2 = s => String(s).replace(/[^A-Za-z0-9_.|-]/g, '_');
@@ -3610,7 +3791,9 @@ function textoSTEP() {
   const ejes = E(`AXIS2_PLACEMENT_3D('',${pto([0, 0, 0])},${dir([0, 0, 1])},${dir([1, 0, 0])})`);
   const solidos = [], cuenta = {};
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.hypot(...a), nrm = a => { const l = len(a) || 1; return a.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  for (const p of MODELO) {
+  // las espigas y colas (salientes) van como sólidos aparte, con el nombre de su pieza
+  const conSal = p => [p].concat((p.mec || []).filter(m => m.t === 'saliente').map(m => ({ nombre: p.nombre + ' (espiga)', mat: p.mat, rol: p.rol, inc: p.inc, x: m.a[0], y: m.a[1], z: m.a[2], w: m.b[0] - m.a[0], h: m.b[1] - m.a[1], d: m.b[2] - m.a[2] })));
+  for (const p of MODELO.flatMap(conSal)) {
     const { V, F, orientado } = poliedroPieza(p), cen = V.reduce((a, v) => a.map((x, i) => x + v[i] / V.length), [0, 0, 0]);
     const vp = V.map(v => E(`VERTEX_POINT('',${pto(v)})`)), aristas = new Map(), caras = [];
     for (let cara of F) {
@@ -3930,15 +4113,16 @@ const EJEMPLOS = [
       const en = N('encimera', 1080, 60, { vf: 30 }); C(bs, 'piezas', en, 'mueble'); C(te, 't', en, 'tablero');
       const sa = N('salida', 1340, 80); C(en, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'mesa', nombre: 'Mesa de comedor', desc: 'Mesa de bastidor de fresno: tapa de 30, patas de 60 × 60 abiertas 4° hacia fuera y faldones con espigas.',
+  { clave: 'mesa', nombre: 'Mesa de comedor', desc: 'Mesa de bastidor de fresno: tapa de 30, patas de 60 × 60 abiertas 4° hacia fuera y faldones con caja y espiga (nodo Ensambles); la tapa, con espigas.',
     g: () => grafoEjemplo('Mesa de comedor', (N, C, D) => {
       const la = D('Largo', 1800, 900, 2800, 0, 0), an = D('Ancho', 900, 600, 1200, 0, 70), ab = D('Patas abiertas', 4, 0, 12, 0, 140);
       const tt = N('tablero', 0, 230, { mat: 'fresno', canto: '0', grosor: 30 }, 'Tapa fresno 30'), tm = N('tablero', 0, 340, { mat: 'fresno', canto: '0', grosor: 22 }, 'Fresno macizo 22');
       const me = N('mesa', 260, 20, { alto: 750, pata: 60, faldon: 90, vuelo: 60 }); C(la, 'v', me, 'largo'); C(an, 'v', me, 'ancho'); C(ab, 'v', me, 'abre'); C(tt, 't', me, 'tapa'); C(tm, 't', me, 'madera');
-      const un = N('uniones', 520, 20, { union: 'espigas', bisagras: 'no' }); C(me, 'mueble', un, 'mueble');
-      const sa = N('salida', 780, 40); C(un, 'piezas', sa, 'piezas');
+      const en = N('ensambles', 520, 20, { bastidor: 'ciega' }); C(me, 'mueble', en, 'mueble');
+      const un = N('uniones', 780, 20, { union: 'espigas', bisagras: 'no' }); C(en, 'piezas', un, 'mueble');
+      const sa = N('salida', 1040, 40); C(un, 'piezas', sa, 'piezas');
     }) },
-  { clave: 'comedor', nombre: 'Mesa con cuatro sillas', desc: 'Una silla de haya con el respaldo inclinado, copiada con «Repetir» y colocada a cada lado con «Girar» y «Mover»; la mesa, de nogal.',
+  { clave: 'comedor', nombre: 'Mesa con cuatro sillas', desc: 'Una silla de haya con el respaldo inclinado, copiada con «Repetir» y colocada a cada lado con «Girar» y «Mover»; la mesa, de nogal. Patas y faldones con caja y espiga.',
     g: () => grafoEjemplo('Mesa con sillas', (N, C, D) => {
       const tm = N('tablero', 0, 0, { mat: 'nogal', canto: '0', grosor: 30 }, 'Nogal 30'), th = N('tablero', 0, 120, { mat: 'haya', canto: '0', grosor: 20 }, 'Haya 20');
       const me = N('mesa', 260, -40, { largo: 1600, ancho: 900, alto: 750, pata: 60, vuelo: 50 }); C(tm, 't', me, 'tapa'); C(tm, 't', me, 'madera');
@@ -3948,7 +4132,8 @@ const EJEMPLOS = [
       const gi = N('girar', 780, 420, { ang: '180' }); C(re, 'piezas', gi, 'piezas');
       const mv2 = N('mover', 1040, 420, { x: 330, z: 770 }); C(gi, 'piezas', mv2, 'piezas');
       const un = N('unir', 1040, 100); C(me, 'mueble', un, 'a'); C(mv1, 'piezas', un, 'b'); C(mv2, 'piezas', un, 'c');
-      const sa = N('salida', 1300, 120); C(un, 'piezas', sa, 'piezas');
+      const en = N('ensambles', 1300, 100, { bastidor: 'ciega' }); C(un, 'piezas', en, 'mueble');
+      const sa = N('salida', 1560, 120); C(en, 'piezas', sa, 'piezas');
     }) },
   { clave: 'libreria', nombre: 'Librería con casillas', desc: 'Tres divisiones dan cuatro huecos y «Baldas» pone 2 en cada uno (trabaja con toda la lista, como en Grasshopper). El Panel muestra los huecos que quedan.',
     g: () => grafoEjemplo('Librería con casillas', (N, C, D) => {
@@ -4113,7 +4298,7 @@ function iniciar() {
   const g = cargarLocal();
   if (g && Array.isArray(g.nodos) && g.nodos.length) { G = Object.assign(grafoVacio(), g); $('#nombre').value = G.nombre || ''; todoCambiado(); reiniciarDeshacer(); setTimeout(() => vista3D('iso'), 50); }
   else { G = EJEMPLOS[0].g(); $('#nombre').value = G.nombre; todoCambiado(); ordenarNodos(true); reiniciarDeshacer(); setTimeout(() => { encuadrarLienzo(); vista3D('iso'); }, 50); }
-  window.__app = { G: () => G, exportarEtiquetas, exportarCSVOptimizador, filasOptimizador, OPC_ETIQ, textoQR, calcularPresupuesto, exportarPresupuestoPDF, leerContornoDXF, perfilPieza, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
+  window.__app = { G: () => G, imagenPaso, exportarEtiquetas, exportarCSVOptimizador, filasOptimizador, OPC_ETIQ, textoQR, calcularPresupuesto, exportarPresupuestoPDF, leerContornoDXF, perfilPieza, altoPersona: () => grupoPersona ? new T.Box3().setFromObject(grupoPersona).max.y : 0, pasosMontaje, exportarMontaje, pasosVista: () => pasosVista, cajaDe, textoSTEP, proyectoBoceto, paqueteMueblecad, comprobar, REVISION: () => REVISION, OPC_COMPROBAR, OPC_PLANO, hojasPiezas, pintarPlano, svgDeEntidades, optimizarCorte, programasGcode, OPC_CORTE, piezaPlana, cantosPieza, medidasCorte, seleccion, crearModulo, desagruparModulo, guardarModuloEnBiblioteca, modulosDisponibles, ordenarNodos, RES: () => RES, MODELO: () => MODELO, COMP, recalcular, todoCambiado, cargarEjemplo, agregarNodo, conectar, exportar, textoOBJ, binarioSTL, textoDXF, generarPlano, despiece,
     pdfDocumento, contenidoPlanoPDF, contenidoDespiecePDF, vista3D, cambiarModo3D, cambiarPestanaVista, encuadrarLienzo, abrirJSON, nodoPorId, render3D, camara: () => camara, controles: () => controles, EJEMPLOS, setApertura: v => { apertura = v; aplicarApertura(); } };
 }
 document.addEventListener('DOMContentLoaded', iniciar);

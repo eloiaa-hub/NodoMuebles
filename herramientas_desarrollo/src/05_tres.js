@@ -132,8 +132,9 @@ function geometriaPieza(p) {
     return g;
   }
   const pf = perfilPieza(p), g = pf ? geometriaPerfil(p, pf) : p.curva ? geometriaCurva(p) : new T.BoxGeometry(p.w, p.h, p.d);
-  uvMadera(g, p);
-  return g;
+  const g2 = unirSalientes(g, p);
+  uvMadera(g2, p);
+  return g2;
 }
 function uvMadera(g, p) {
   const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
@@ -166,7 +167,7 @@ function construir3D() {
     else malla.position.set(cx, cy, cz);
     if (p.inc && p.inc.length) { malla.matrixAutoUpdate = false; malla.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
     cont.add(malla);
-    { const pf = perfilPieza(p); if (pf && pf.cajeados.length) mallasCajeados(p, pf).forEach(m => malla.add(m)); }
+    mallasCajas(p).forEach(m => malla.add(m));
     if (verTaladros && p.taladros && p.taladros.length) { // taladros: discos oscuros sobre la cara
       const base = p.abre && p.abre.t === 'g' ? p.abre.p : [0, 0, 0];
       for (const h of p.taladros) {

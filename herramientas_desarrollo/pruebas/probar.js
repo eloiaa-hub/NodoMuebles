@@ -297,6 +297,27 @@ prueba('etiquetas con QR y CSV para optimizadores y seccionadoras', async ctx =>
   }
   cierto(!p._err.length, p._err.join(' | '));
 });
+prueba('ensambles: caja y espiga en la mesa, colas de milano y dedos en los cajones', async ctx => {
+  const p = await abrir(ctx, 'mesa');
+  const m = await p.evaluate(() => { const M = __app.MODELO(), f = __app.despiece().filas, s = __app.textoSTEP();
+    return { sal: M.reduce((s, p) => s + (p.mec || []).filter(m => m.t === 'saliente').length, 0), cajas: M.filter(p => p.rol === 'pata').reduce((s, p) => s + p.mec.filter(m => m.t === 'caja').length, 0),
+      espFald: M.filter(p => p.rol === 'pata').reduce((s, p) => s + (p.taladros || []).filter(t => t.tipo === 'espiga').length, 0), largo: f.find(x => x.nombre === 'Faldón largo').largo,
+      fald: M.find(p => p.nombre === 'Faldón largo').w, sol: (s.match(/MANIFOLD_SOLID_BREP\(/g) || []).length, n: M.length, err: __app.comprobar(M).filter(r => r.nivel === 'error').length, res: Object.values(__app.RES()).filter(r => r.est !== 'ok').length }; });
+  cierto(m.sal === 8 && m.cajas === 8, 'espigas y cajas: ' + JSON.stringify(m));
+  cierto(m.espFald === 0, 'Uniones no pone espigas donde ya hay caja y espiga: ' + m.espFald);
+  cierto(m.largo > m.fald + 40 && m.largo < m.fald + 90, 'el faldón se corta con las espigas: ' + m.largo + ' / ' + m.fald);
+  cierto(m.sol === m.n + m.sal && !m.err && !m.res, 'STEP con las espigas, sin errores');
+  const c = await p.evaluate(() => { __app.cargarEjemplo('aparador'); const G = __app.G(), sa = G.nodos.find(n => n.tipo === 'salida'), cb = G.cables.find(c => c.a[0] === sa.id);
+    const e = __app.agregarNodo('ensambles', 0, 0, { cajones: 'milano' }); G.cables = G.cables.filter(y => y !== cb); __app.conectar(cb.de[0], cb.de[1], e.id, 'mueble'); __app.conectar(e.id, 'piezas', sa.id, cb.a[1]); __app.todoCambiado();
+    const M = __app.MODELO(), la = M.find(p => /Lateral de cajón/.test(p.nombre)), de = M.find(p => /Delantera de cajón/.test(p.nombre)), f = __app.perfilPieza(la);
+    const ancho = x => Math.min(...f.ext.filter(q => Math.abs(q[0] - x) < .01).map(q => q[1]));
+    const r1 = { ext: f.ext.length, largo: __app.despiece().filas.find(x => /Delantera/.test(x.nombre)).largo, w: de.w, err: __app.comprobar(M).filter(r => r.nivel === 'error').length };
+    G.nodos.find(n => n.tipo === 'ensambles').v.cajones = 'dedos'; __app.todoCambiado();
+    return Object.assign(r1, { extDedos: __app.perfilPieza(__app.MODELO().find(p => /Lateral de cajón/.test(p.nombre))).ext.length }); });
+  cierto(c.ext >= 16 && c.largo === c.w + 32 && !c.err, 'colas de milano: ' + JSON.stringify(c));
+  cierto(c.extDedos >= 16, 'dedos');
+  cierto(!p._err.length, p._err.join(' | '));
+});
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {
   const p = await abrir(ctx, 'aparador');
   cierto((await p.evaluate(() => __app.REVISION().length)) === 0, 'el aparador tiene avisos: ' + await p.evaluate(() => JSON.stringify(__app.REVISION().map(r => r.msg))));
@@ -326,7 +347,7 @@ prueba('bastidor: mesa con patas abiertas, silla con respaldo inclinado y sus ex
   const r = await p.evaluate(() => { const M = __app.MODELO(), b = __app.cajaDe(M), pa = M.filter(x => x.rol === 'pata'), s = __app.textoSTEP();
     return { n: M.length, patas: pa.length, inc: pa.every(x => x.inc && x.inc.length === 2), suelo: b.y0, alto: b.y1, solidos: (s.match(/MANIFOLD_SOLID_BREP\(/g) || []).length, desp: __app.despiece().filas.some(f => f.nombre === 'Pata'), rev: __app.REVISION().filter(x => x.nivel === 'error').length, esp: M.reduce((a, x) => a + (x.taladros || []).length, 0) }; });
   cierto(r.n === 9 && r.patas === 4 && r.inc && Math.abs(r.suelo) < .5 && Math.abs(r.alto - 750) < .5, 'mesa: ' + JSON.stringify(r));
-  cierto(r.solidos === 9 && r.desp && !r.rev && r.esp > 10, 'mesa (STEP, despiece, revisión, espigas): ' + JSON.stringify(r));
+  cierto(r.solidos === 9 + 8 && r.desp && !r.rev && r.esp > 10, 'mesa (STEP con las 8 espigas de los faldones, despiece, revisión, espigas de la tapa): ' + JSON.stringify(r));
   const c = await p.evaluate(() => { __app.cargarEjemplo('comedor'); const M = __app.MODELO(); return { n: M.length, inc: M.filter(x => x.inc && x.inc.length).length, err: Object.values(__app.RES()).filter(r => r.est === 'error').length, pl: __app.generarPlano().ents.length }; });
   cierto(c.n === 9 + 4 * 13 && c.inc === 4 * 5 && !c.err && c.pl > 100, 'comedor: ' + JSON.stringify(c));
   cierto(!p._err.length, p._err.join(' | '));

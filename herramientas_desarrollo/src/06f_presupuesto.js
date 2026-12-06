@@ -15,7 +15,8 @@ const precioHerrDef = nombre => (PRECIO_HERR.find(([r]) => r.test(nombre)) || [0
 function horasAuto(piezas) {
   const tab = piezas.filter(p => !esHerraje(p)), tal = piezas.reduce((s, p) => s + (p.taladros || []).length, 0);
   const frentes = new Set(piezas.filter(p => p.abre).map(p => JSON.stringify(p.abre))).size, forma = piezas.filter(p => p.mec && p.mec.length).length;
-  return redondo(1 + .12 * tab.length + .004 * tal + .3 * frentes + .2 * forma, 1);
+  const ens = piezas.reduce((s, p) => s + (p.mec || []).filter(m => m.t === 'saliente').length, 0); // espigas y colas: a mano o con máquina
+  return redondo(1 + .12 * tab.length + .004 * tal + .3 * frentes + .2 * forma + .15 * ens, 1);
 }
 function calcularPresupuesto() {
   const O = opcPresu(), d = despiece(), L = [], k2 = s => String(s).replace(/[^A-Za-z0-9_.|-]/g, '_');
