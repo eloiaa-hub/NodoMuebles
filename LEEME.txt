@@ -26,5 +26,8 @@ Para programar (herramientas_desarrollo):
   - Miniaturas:   NODE_PATH=$(npm root -g) node herramientas_desarrollo/miniaturas.js
   - Capturas del manual: node herramientas_desarrollo/capturas.js; PDF: node herramientas_desarrollo/manual_pdf.js
 
+Maniquí de la vista 3D: Maniquí de Madera 3D (hombre de pie, 1,75 m), de Eloi A.A., en assets/modelos;
+se regenera con herramientas_desarrollo/maniqui_a_js.py a partir del OBJ.
+
 Licencias: three.js y three-gpu-pathtracer (MIT, assets/js/*LICENSE*); qrcode-generator de Kazuhiko Arase (MIT, cabecera de assets/js/qrcode.js); maderas
 escaneadas de Poly Haven (CC0, assets/texturas/pbr/LEEME.txt).

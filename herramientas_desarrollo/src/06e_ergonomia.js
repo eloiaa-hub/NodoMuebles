@@ -17,14 +17,39 @@ function figuraPersona(E, material) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
+// el maniquí de madera (programa Maniquí de Madera 3D), en assets/modelos: se carga la primera vez que se pide
+let geoManiqui = null, cargandoManiqui = false;
+function geometriaManiqui() {
+  if (geoManiqui) return geoManiqui;
+  const D = window.MANIQUI_HOMBRE; if (!D) return null;
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, P = new Int16Array(b64(D.pos)), I = new Uint16Array(b64(D.idx)), F = new Float32Array(P.length);
+  for (let i = 0; i < P.length; i++) F[i] = P[i] * D.escala;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(F, 3)); g.setIndex(new T.BufferAttribute(I, 1));
+  D.grupos.forEach(([a, n], k) => g.addGroup(a, n, k)); g.computeVertexNormals();
+  geoManiqui = { g, alto: D.alto, ancho: Math.max(-D.caja[0][0], D.caja[1][0]) };
+  return geoManiqui;
+}
 function ponerPersona() {
   if (!contexto3D) return;
-  if (grupoPersona) { escena.remove(grupoPersona); grupoPersona.traverse(o => { if (o.geometry) o.geometry.dispose(); }); grupoPersona = null; }
+  if (grupoPersona) { escena.remove(grupoPersona); grupoPersona.traverse(o => { if (o.geometry && !o.userData.compartida) o.geometry.dispose(); }); grupoPersona = null; }
   if (!verPersona || !MODELO.length) return;
-  const E = OPC_COMPROBAR.estatura, transp = modo3D !== 'solido' && modo3D !== 'realista';
-  const mat = new T.MeshStandardMaterial({ color: '#8b9db1', roughness: .85, transparent: transp, opacity: transp ? .4 : 1, wireframe: modo3D === 'aristas' });
-  const b = cajaModelo(); grupoPersona = figuraPersona(E, mat);
-  grupoPersona.position.set(b.x1 + .16 * E + 250, Math.min(0, b.y0), (b.z0 + b.z1) / 2);
+  const E = OPC_COMPROBAR.estatura, transp = modo3D !== 'solido' && modo3D !== 'realista', b = cajaModelo();
+  const M = geometriaManiqui();
+  if (!M && !cargandoManiqui) { // mientras llega, la figura sencilla
+    cargandoManiqui = true;
+    cargarScript('assets/modelos/maniqui_hombre.js').then(() => { ponerPersona(); render3D(); }).catch(() => console.warn('No se ha podido cargar el maniquí'));
+  }
+  if (M) {
+    const op = { roughness: .6, transparent: transp, opacity: transp ? .45 : 1, depthWrite: !transp };
+    const mats = [new T.MeshStandardMaterial(Object.assign({ color: '#d6b083' }, op)), new T.MeshStandardMaterial(Object.assign({ color: '#9a7149' }, op))]; // haya y articulaciones más oscuras
+    const ms = new T.Mesh(M.g, mats), k = E / M.alto; ms.userData.compartida = true; ms.castShadow = true; ms.receiveShadow = true;
+    grupoPersona = new T.Group(); grupoPersona.add(ms); grupoPersona.scale.setScalar(k);
+    grupoPersona.position.set(b.x1 + M.ancho * k + 200, Math.min(0, b.y0), (b.z0 + b.z1) / 2);
+  } else {
+    const mat = new T.MeshStandardMaterial({ color: '#8b9db1', roughness: .85, transparent: transp, opacity: transp ? .4 : 1, wireframe: modo3D === 'aristas' });
+    grupoPersona = figuraPersona(E, mat);
+    grupoPersona.position.set(b.x1 + .16 * E + 250, Math.min(0, b.y0), (b.z0 + b.z1) / 2);
+  }
   escena.add(grupoPersona);
 }
 

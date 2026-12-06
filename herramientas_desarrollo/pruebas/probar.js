@@ -193,8 +193,9 @@ prueba('ergonomía: baldas altas, cajones altos, mesa y silla, persona a escala'
   await p.evaluate(() => { const n = __app.G().nodos.find(n => n.tipo === 'silla'); n.v.asiento = 560; __app.todoCambiado(); }); await p.waitForTimeout(150);
   const m = await ergo();
   cierto(m.some(x => /asiento está a/.test(x)) && m.some(x => /no caben las piernas/.test(x)), 'silla alta: ' + m.join(' | '));
-  await p.evaluate(() => __app.cambiarPestanaVista('3d')); await p.check('#cPersona'); await p.waitForTimeout(100);
+  await p.evaluate(() => __app.cambiarPestanaVista('3d')); await p.check('#cPersona'); await p.waitForFunction(() => window.MANIQUI_HOMBRE); await p.waitForTimeout(150);
   const h = await p.evaluate(() => __app.altoPersona());
+  cierto(await p.evaluate(() => window.MANIQUI_HOMBRE.alto > 1700), 'el maniquí de madera se ha cargado');
   cierto(Math.abs(h - 1550) < 40, 'persona: ' + h);
   cierto(!p._err.length, p._err.join(' | '));
 });
