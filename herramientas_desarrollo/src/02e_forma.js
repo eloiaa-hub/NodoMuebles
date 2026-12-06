@@ -97,7 +97,45 @@ function geometriaPerfil(p, f) {
   for (const h of f.huecos) sh.holes.push(new T.Path(h.map(V2)));
   const g = new T.ExtrudeGeometry(sh, { depth: f.T, bevelEnabled: false, curveSegments: 1 });
   g.translate(0, 0, -f.T / 2); g.applyMatrix4(ejesBase(p)); g.clearGroups();
-  return g;
+  return sinDegenerados(g);
+}
+// quita los triángulos sin superficie (salen al triangular contornos con agujeros y pintarían aristas falsas)
+function sinDegenerados(g) {
+  const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, quedan = [];
+  const v = i => [P.getX(i), P.getY(i), P.getZ(i)];
+  for (let t = 0; t < P.count / 3; t++) {
+    const a = v(3 * t), b = v(3 * t + 1), c = v(3 * t + 2), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 1e-3) quedan.push(t);
+  }
+  if (quedan.length * 3 === P.count) return g;
+  const out = new T.BufferGeometry();
+  for (const [nom, A] of [['position', P], ['normal', N], ['uv', U]]) {
+    if (!A) continue; const k = A.itemSize, arr = new Float32Array(quedan.length * 3 * k);
+    quedan.forEach((t, j) => arr.set(A.array.subarray(t * 3 * k, (t + 1) * 3 * k), j * 3 * k));
+    out.setAttribute(nom, new T.BufferAttribute(arr, k));
+  }
+  return out;
+}
+// aristas para dibujar: en las piezas con contorno, los contornos de las dos caras y las aristas de las esquinas
+// (EdgesGeometry pintaría las líneas de la triangulación de los agujeros); las espigas y colas, sus 12 aristas
+function aristasPieza(p, g) {
+  const f = perfilPieza(p); if (!f) return new T.EdgesGeometry(g, 25);
+  const m = ejesBase(p), pts = [], V = (u, v, z) => new T.Vector3(u - f.L / 2, v - f.A / 2, z).applyMatrix4(m);
+  for (const L of [f.ext].concat(f.huecos)) {
+    const n = L.length;
+    for (let i = 0; i < n; i++) {
+      const a = L[i], b = L[(i + 1) % n], c = L[(i + n - 1) % n];
+      for (const z of [-f.T / 2, f.T / 2]) pts.push(V(a[0], a[1], z), V(b[0], b[1], z));
+      const d1 = [a[0] - c[0], a[1] - c[1]], d2 = [b[0] - a[0], b[1] - a[1]], ang = Math.abs(Math.atan2(d1[0] * d2[1] - d1[1] * d2[0], d1[0] * d2[0] + d1[1] * d2[1]));
+      if (ang > 25 * Math.PI / 180) pts.push(V(a[0], a[1], -f.T / 2), V(a[0], a[1], f.T / 2));
+    }
+  }
+  const c = [p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2];
+  for (const s of (p.mec || []).filter(m => m.t === 'saliente')) {
+    const e = new T.EdgesGeometry(new T.BoxGeometry(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2])), P = e.attributes.position;
+    for (let i = 0; i < P.count; i++) pts.push(new T.Vector3(P.getX(i) + (s.a[0] + s.b[0]) / 2 - c[0], P.getY(i) + (s.a[1] + s.b[1]) / 2 - c[1], P.getZ(i) + (s.a[2] + s.b[2]) / 2 - c[2]));
+  }
+  return new T.BufferGeometry().setFromPoints(pts);
 }
 // cajeados: una mancha oscura en la cara (como los taladros), hija de la malla de la pieza
 function mallasCajeados(p, f) {

@@ -315,11 +315,12 @@ comp('puertas', {
   },
 });
 comp('cajones', {
-  n: 'Cajones', cat: 'mueble', ico: '☷', desc: 'Cajones apilados en el hueco: frente, dos laterales, delantera, trasera y fondo, sobre guías laterales. «Reparto»: proporciones de los frentes, de abajo arriba.',
+  n: 'Cajones', cat: 'mueble', ico: '☷', desc: 'Cajones apilados en el hueco: frente, dos laterales, delantera, trasera y fondo, sobre guías laterales. «Reparto»: proporciones de los frentes, de abajo arriba. Con «Sin frente aparte», el frente hace de delantera (para ensamblarlo con cola de milano oculta).',
   ent: [{ k: 'hueco', n: 'Mueble o hueco', t: 'hueco' }, { k: 'en', n: 'En huecos', t: 'num', lista: true, def: '', ph: 'todos' }, { k: 'n', n: 'Cantidad', t: 'num', def: 3 }, { k: 'frente', n: 'Tablero frente', t: 'tablero' },
     { k: 'caja', n: 'Tablero cajón', t: 'tablero', opc: true }, { k: 'reparto', n: 'Reparto', t: 'num', lista: true, def: '1' }, { k: 'hol', n: 'Holgura', t: 'num', def: 3 }, { k: 'curva', n: 'Frente curvo (flecha)', t: 'num', def: 0, opc: true }],
   sal: [{ k: 'mueble', n: 'Mueble', t: 'mueble' }, { k: 'piezas', n: 'Piezas', t: 'piezas' }],
   aj: [{ k: 'montaje', n: 'Montaje', tipo: 'sel', def: 'exterior', ops: [['exterior', 'Exterior (cubre cantos)'], ['interior', 'Interior (enrasado)'], ['dentro', 'Dentro, detrás de puertas']] },
+    { k: 'frenteAp', n: 'Frente', tipo: 'sel', def: 'aparte', ops: [['aparte', 'Aparte, sobre la delantera'], ['sin', 'Sin frente aparte (es la delantera)']] },
     { k: 'guia', n: 'Guías', tipo: 'sel', def: '12.5', ops: [['12.5', 'Laterales (12,5 mm por lado)'], ['5', 'Ocultas (5 mm por lado)']] },
     { k: 'tir', n: 'Tirador', tipo: 'sel', def: 'barra', ops: OPC_TIRADOR }, { k: 'tirMat', n: 'Material tirador', tipo: 'sel', def: 'metal_negro', ops: OPC_MAT_HERRAJE }],
   calc(I, V, ctx) {
@@ -344,11 +345,11 @@ comp('cajones', {
         if (hc < 30) ctx.error('Un cajón queda demasiado bajo: aumenta el hueco o reduce la cantidad');
         const nm = n > 1 ? ' ' + (k + 1) : '', z0 = zcaja - L;
         const cv = clamp(+(I.curva && I.curva[0]) || 0, 0, (m.x1 - m.x0) / 4);
-        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, Object.assign({ canto: tf.canto, cantoTodos: tf.todos, abre }, cv ? { curva: cv } : {})));
+        piezas.push(pieza('Frente de cajón' + nm, 'frente', m.x0, fy0, m.z0, m.x1 - m.x0, fy1 - fy0, t, tf.mat, Object.assign({ canto: tf.canto, cantoTodos: tf.todos, abre }, cv ? { curva: cv } : {}, V.frenteAp === 'sin' ? { sinDelantera: true } : {})));
         piezas.push(pieza('Fondo de cajón' + nm, 'fondocajon', bx0, by, z0, bx1 - bx0, fg, L, tcj.mat, { canto: '0', abre }));
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx0, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Lateral de cajón' + nm, 'cajon', bx1 - tc, by + fg, z0, tc, hc, L, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
-        piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
+        if (V.frenteAp !== 'sin') piezas.push(pieza('Delantera de cajón' + nm, 'cajon', bx0 + tc, by + fg, zcaja - tc, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         piezas.push(pieza('Trasera de cajón' + nm, 'cajon', bx0 + tc, by + fg, z0, bx1 - bx0 - 2 * tc, hc, tc, tcj.mat, { canto: tcj.canto, cantoTodos: tcj.todos, abre }));
         if (!dentro) piezas.push(...tirador(V.tir, V.tirMat, (m.x0 + m.x1) / 2, (fy0 + fy1) / 2, zf + cv, false, Math.min(160, m.x1 - m.x0 - 80), abre));
         abre.herr = [{ nombre: V.guia === '5' ? 'Guía oculta de cajón (par)' : 'Guía lateral de cajón (par)', n: 1, medidas: L + ' mm' }];

@@ -178,7 +178,7 @@ function construir3D() {
     }
     let aristas = null;
     if (modo3D !== 'realista') {
-      aristas = new T.LineSegments(new T.EdgesGeometry(g, 25), new T.LineBasicMaterial({ color: oscuro ? 0xaab4bf : 0x30343a, transparent: modo3D === 'transp', opacity: modo3D === 'transp' ? .55 : 1 }));
+      aristas = new T.LineSegments(aristasPieza(p, g), new T.LineBasicMaterial({ color: oscuro ? 0xaab4bf : 0x30343a, transparent: modo3D === 'transp', opacity: modo3D === 'transp' ? .55 : 1 }));
       aristas.position.copy(malla.position); if (p.inc && p.inc.length) { aristas.matrixAutoUpdate = false; aristas.matrix.copy(malla.matrix); } cont.add(aristas);
     }
     grupoModelo.add(cont); objPieza.set(p.id, { cont, malla, aristas, p });

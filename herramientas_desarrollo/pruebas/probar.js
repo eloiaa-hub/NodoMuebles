@@ -316,6 +316,12 @@ prueba('ensambles: caja y espiga en la mesa, colas de milano y dedos en los cajo
     return Object.assign(r1, { extDedos: __app.perfilPieza(__app.MODELO().find(p => /Lateral de cajón/.test(p.nombre))).ext.length }); });
   cierto(c.ext >= 16 && c.largo === c.w + 32 && !c.err, 'colas de milano: ' + JSON.stringify(c));
   cierto(c.extDedos >= 16, 'dedos');
+  const o = await p.evaluate(() => { const G = __app.G(); G.nodos.find(n => n.tipo === 'cajones').v.frenteAp = 'sin'; const e = G.nodos.find(n => n.tipo === 'ensambles'); const res = {};
+    for (const t of ['oculta', 'milano']) { e.v.cajones = t; __app.todoCambiado(); const M = __app.MODELO(), fr = M.find(p => /Frente de cajón/.test(p.nombre)), la = M.find(p => /Lateral de cajón/.test(p.nombre)), pf = __app.perfilPieza(fr);
+      res[t] = { del: M.filter(p => /Delantera/.test(p.nombre)).length, colas: la.mec.filter(m => m.t === 'saliente').length, cajeados: pf.cajeados.length, huecos: pf.huecos.length, largo: __app.despiece().filas.find(f => /Lateral de caj/.test(f.nombre)).largo - la.d, err: __app.comprobar(M).filter(r => r.nivel === 'error').length }; }
+    return res; });
+  cierto(o.oculta.del === 0 && o.oculta.colas >= 2 && o.oculta.cajeados === 2 * o.oculta.colas && !o.oculta.huecos && o.oculta.largo === 13 && !o.oculta.err, 'cola de milano oculta por delante: ' + JSON.stringify(o.oculta));
+  cierto(o.milano.huecos === 2 * o.milano.colas && o.milano.largo === 19 && !o.milano.err, 'cola de milano pasante en el frente: ' + JSON.stringify(o.milano));
   cierto(!p._err.length, p._err.join(' | '));
 });
 prueba('revisión: choques, baldas que se comban, vuelco y piezas que no caben', async ctx => {

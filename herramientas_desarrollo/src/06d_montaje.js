@@ -60,7 +60,7 @@ function imagenPaso(previas, nuevas, todo) {
     const poner = (p, mat, linea) => {
       const g = geometriaPieza(p), m = new T.Mesh(g, mat), cx = p.x + p.w / 2, cy = p.y + p.h / 2, cz = p.z + p.d / 2;
       m.position.set(cx, cy, cz); if (p.inc && p.inc.length) { m.matrixAutoUpdate = false; m.matrix.copy(matrizInc(p)).multiply(new T.Matrix4().makeTranslation(cx, cy, cz)); }
-      const e = new T.LineSegments(new T.EdgesGeometry(g, 25), linea); e.matrixAutoUpdate = m.matrixAutoUpdate; e.position.copy(m.position); if (!m.matrixAutoUpdate) e.matrix.copy(m.matrix);
+      const e = new T.LineSegments(aristasPieza(p, g), linea); e.matrixAutoUpdate = m.matrixAutoUpdate; e.position.copy(m.position); if (!m.matrixAutoUpdate) e.matrix.copy(m.matrix);
       sc.add(m, e);
     };
     previas.forEach(p => poner(p, gris, lineaG));
