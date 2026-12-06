@@ -43,7 +43,7 @@ const TABLERO_DEF = () => ({ _t: 'tablero', mat: 'melamina_blanca', grosor: 19, 
 // nodo: { id, tipo, x, y, v: {valores de entradas y ajustes}, nom (nombre propio, opcional) }
 // cable: { id, de: [nodoId, salida], a: [nodoId, entrada] }
 let G = grafoVacio();
-function grafoVacio() { return { app: 'Muebles por Nodos', version: 1, nombre: 'Mueble nuevo', nodos: [], cables: [], sig: 1, vista: { x: 40, y: 30, z: 1 } }; }
+function grafoVacio() { return { app: 'Nodo-Muebles', version: 1, nombre: 'Mueble nuevo', nodos: [], cables: [], sig: 1, vista: { x: 40, y: 30, z: 1 } }; }
 const nodoPorId = id => G.nodos.find(n => n.id === id);
 function nuevoId() { return 'n' + (G.sig++); }
 

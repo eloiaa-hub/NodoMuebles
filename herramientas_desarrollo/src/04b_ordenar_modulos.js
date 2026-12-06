@@ -92,9 +92,9 @@ function guardarModuloEnBiblioteca(id) {
   if (i >= 0) l[i] = mod; else l.push(mod);
   guardarBiblioteca(l); pestanaCinta = 'modulo'; construirCinta(); aviso('«' + mod.nombre + '» guardado en la pestaña Módulos');
 }
-function exportarModulo(id) { const n = nodoPorId(id); descargar((n.v.mod.nombre || 'modulo').replace(/[\\/:*?"<>|]+/g, '_') + '.modulo.json', JSON.stringify({ app: 'Muebles por Nodos', tipo: 'modulo', mod: n.v.mod }, null, 1), 'application/json'); }
+function exportarModulo(id) { const n = nodoPorId(id); descargar((n.v.mod.nombre || 'modulo').replace(/[\\/:*?"<>|]+/g, '_') + '.modulo.json', JSON.stringify({ app: 'Nodo-Muebles', tipo: 'modulo', mod: n.v.mod }, null, 1), 'application/json'); }
 function importarModulo(txt) {
-  const o = JSON.parse(txt); if (o.tipo !== 'modulo' || !o.mod || !o.mod.grafo) throw new Error('No es un módulo de Muebles por Nodos');
+  const o = JSON.parse(txt); if (o.tipo !== 'modulo' || !o.mod || !o.mod.grafo) throw new Error('No es un módulo de Nodo-Muebles');
   const l = bibliotecaModulos(), i = l.findIndex(x => x.nombre === o.mod.nombre); if (i >= 0) l[i] = o.mod; else l.push(o.mod);
   guardarBiblioteca(l); pestanaCinta = 'modulo'; construirCinta(); aviso('Módulo «' + o.mod.nombre + '» añadido a la biblioteca');
 }

@@ -177,7 +177,7 @@ function programasGcode() {
     const L = [], c = s => L.push('(' + sinAcentos(s) + ')'), r = g.fresa / 2, zFin = -(gr.grueso + g.sobre);
     L.push('%', `O${String(num).padStart(4, '0')}`);
     c(`${G.nombre || 'Mueble'} - ${gr.mat} ${fmt(gr.grueso)} mm - tablero ${i + 1} de ${gr.hojas.length} (${O.L} x ${O.A})`);
-    c('Origen: esquina inferior izquierda del tablero, Z0 cara superior'); c('Generado con Muebles por Nodos');
+    c('Origen: esquina inferior izquierda del tablero, Z0 cara superior'); c('Generado con Nodo-Muebles');
     L.push('G90 G21 G17 G40 G49 G80');
     // taladros por diámetro (solo los de la cara de arriba)
     const porD = new Map(), avisos = [];

@@ -1,4 +1,4 @@
-/* Muebles por Nodos · generado con herramientas_desarrollo/construir.sh a partir de herramientas_desarrollo/src (no editar a mano) */
+/* Nodo-Muebles · generado con herramientas_desarrollo/construir.sh a partir de herramientas_desarrollo/src (no editar a mano) */
 'use strict';
 
 /* ===== 01_base.js ===== */
@@ -47,7 +47,7 @@ const TABLERO_DEF = () => ({ _t: 'tablero', mat: 'melamina_blanca', grosor: 19, 
 // nodo: { id, tipo, x, y, v: {valores de entradas y ajustes}, nom (nombre propio, opcional) }
 // cable: { id, de: [nodoId, salida], a: [nodoId, entrada] }
 let G = grafoVacio();
-function grafoVacio() { return { app: 'Muebles por Nodos', version: 1, nombre: 'Mueble nuevo', nodos: [], cables: [], sig: 1, vista: { x: 40, y: 30, z: 1 } }; }
+function grafoVacio() { return { app: 'Nodo-Muebles', version: 1, nombre: 'Mueble nuevo', nodos: [], cables: [], sig: 1, vista: { x: 40, y: 30, z: 1 } }; }
 const nodoPorId = id => G.nodos.find(n => n.id === id);
 function nuevoId() { return 'n' + (G.sig++); }
 
@@ -1861,9 +1861,9 @@ function guardarModuloEnBiblioteca(id) {
   if (i >= 0) l[i] = mod; else l.push(mod);
   guardarBiblioteca(l); pestanaCinta = 'modulo'; construirCinta(); aviso('«' + mod.nombre + '» guardado en la pestaña Módulos');
 }
-function exportarModulo(id) { const n = nodoPorId(id); descargar((n.v.mod.nombre || 'modulo').replace(/[\\/:*?"<>|]+/g, '_') + '.modulo.json', JSON.stringify({ app: 'Muebles por Nodos', tipo: 'modulo', mod: n.v.mod }, null, 1), 'application/json'); }
+function exportarModulo(id) { const n = nodoPorId(id); descargar((n.v.mod.nombre || 'modulo').replace(/[\\/:*?"<>|]+/g, '_') + '.modulo.json', JSON.stringify({ app: 'Nodo-Muebles', tipo: 'modulo', mod: n.v.mod }, null, 1), 'application/json'); }
 function importarModulo(txt) {
-  const o = JSON.parse(txt); if (o.tipo !== 'modulo' || !o.mod || !o.mod.grafo) throw new Error('No es un módulo de Muebles por Nodos');
+  const o = JSON.parse(txt); if (o.tipo !== 'modulo' || !o.mod || !o.mod.grafo) throw new Error('No es un módulo de Nodo-Muebles');
   const l = bibliotecaModulos(), i = l.findIndex(x => x.nombre === o.mod.nombre); if (i >= 0) l[i] = o.mod; else l.push(o.mod);
   guardarBiblioteca(l); pestanaCinta = 'modulo'; construirCinta(); aviso('Módulo «' + o.mod.nombre + '» añadido a la biblioteca');
 }
@@ -2501,7 +2501,7 @@ function marcoYCajetin(ents, esc, piezas, HJ) {
   Tx('NÚMERO DE PIEZAS', cx0 + 2, 10 + 13, 2); Tx(String(piezas.length) + ' (despiece y piezas en las hojas siguientes)', cx0 + 3, 10 + 5, 3);
   Tx('FECHA', cx0 + 112, 10 + 13, 2); Tx(new Date().toLocaleDateString('es-ES'), cx0 + 113, 10 + 5, 3);
   Tx('UNIDADES', cx0 + 147, 10 + 13, 2); Tx('mm', cx0 + 148, 10 + 5, 3);
-  Tx('Muebles por Nodos', cx0 + 147, cy1 - 4.5, 2); Tx('Proyección europea', cx0 + 147, cy1 - 10, 2.2);
+  Tx('Nodo-Muebles', cx0 + 147, cy1 - 4.5, 2); Tx('Proyección europea', cx0 + 147, cy1 - 10, 2.2);
   // símbolo de la proyección europea (dos círculos y el tronco de cono)
   const sx = cx0 + 160, sy = cy1 - 14.5;
   L(sx - 9, sy + 2, sx - 1, sy + 1); L(sx - 9, sy - 2, sx - 1, sy - 1); L(sx - 9, sy + 2, sx - 9, sy - 2); L(sx - 1, sy + 1, sx - 1, sy - 1);
@@ -2823,7 +2823,7 @@ function programasGcode() {
     const L = [], c = s => L.push('(' + sinAcentos(s) + ')'), r = g.fresa / 2, zFin = -(gr.grueso + g.sobre);
     L.push('%', `O${String(num).padStart(4, '0')}`);
     c(`${G.nombre || 'Mueble'} - ${gr.mat} ${fmt(gr.grueso)} mm - tablero ${i + 1} de ${gr.hojas.length} (${O.L} x ${O.A})`);
-    c('Origen: esquina inferior izquierda del tablero, Z0 cara superior'); c('Generado con Muebles por Nodos');
+    c('Origen: esquina inferior izquierda del tablero, Z0 cara superior'); c('Generado con Nodo-Muebles');
     L.push('G90 G21 G17 G40 G49 G80');
     // taladros por diámetro (solo los de la cara de arriba)
     const porD = new Map(), avisos = [];
@@ -3289,7 +3289,7 @@ function exportarPresupuestoPDF() {
 function guardarJSON() { descargar(nombreArchivo() + '.muebles.json', JSON.stringify(G, null, 1), 'application/json'); aviso('Guardado: ' + nombreArchivo() + '.muebles.json'); }
 function abrirJSON(txt) {
   const o = JSON.parse(txt);
-  if (o.app !== 'Muebles por Nodos' || !Array.isArray(o.nodos)) throw new Error('No es un archivo de Muebles por Nodos');
+  if (!['Nodo-Muebles', 'Muebles por Nodos'].includes(o.app) || !Array.isArray(o.nodos)) throw new Error('No es un archivo de Nodo-Muebles');
   const desconocidos = o.nodos.filter(n => !COMP[n.tipo] && n.tipo !== 'modulo').map(n => n.tipo);
   G = Object.assign(grafoVacio(), o); seleccion.clear(); cableSel = null;
   $('#nombre').value = G.nombre || '';
@@ -3299,7 +3299,7 @@ function abrirJSON(txt) {
 // el mueble calculado (sin el grafo): para otros programas
 function jsonModelo() {
   const b = cajaDe(MODELO);
-  return JSON.stringify({ app: 'Muebles por Nodos', tipo: 'modelo', unidades: 'mm', nombre: G.nombre, medidas: b && { ancho: b.x1 - b.x0, alto: b.y1 - b.y0, fondo: b.z1 - b.z0 },
+  return JSON.stringify({ app: 'Nodo-Muebles', tipo: 'modelo', unidades: 'mm', nombre: G.nombre, medidas: b && { ancho: b.x1 - b.x0, alto: b.y1 - b.y0, fondo: b.z1 - b.z0 },
     piezas: MODELO.map(p => ({ nombre: p.nombre, rol: p.rol, material: p.mat, x: p.x, y: p.y, z: p.z, ancho: p.w, alto: p.h, fondo: p.d, forma: p.forma || 'caja', eje: p.eje, canto: p.canto, ...medidasPieza(p), txt: undefined })) }, null, 1);
 }
 
@@ -3312,7 +3312,7 @@ function triangulosModelo() { // por pieza: { p, pos: Float32Array (x,y,z por v�
   });
 }
 function textoOBJ(conMtl) {
-  const n = v => (Math.abs(v) < 1e-9 ? 0 : +v.toFixed(4)), L = [`# ${G.nombre || 'Mueble'} · Muebles por Nodos · unidades: mm (Y hacia arriba)`];
+  const n = v => (Math.abs(v) < 1e-9 ? 0 : +v.toFixed(4)), L = [`# ${G.nombre || 'Mueble'} · Nodo-Muebles · unidades: mm (Y hacia arriba)`];
   if (conMtl) L.push('mtllib ' + nombreArchivo() + '.mtl');
   let base = 0, cuenta = {};
   for (const t of triangulosModelo()) {
@@ -3335,7 +3335,7 @@ function textoMTL() {
 }
 function binarioSTL() {
   const ts = triangulosModelo(), nt = ts.reduce((a, t) => a + t.pos.length / 9, 0), buf = new ArrayBuffer(84 + nt * 50), dv = new DataView(buf);
-  const cab = 'Muebles por Nodos - ' + (G.nombre || 'Mueble').normalize('NFD').replace(/[^\x20-\x7e]/g, '') + ' - mm'; for (let i = 0; i < 80; i++) dv.setUint8(i, i < cab.length ? cab.charCodeAt(i) : 32);
+  const cab = 'Nodo-Muebles - ' + (G.nombre || 'Mueble').normalize('NFD').replace(/[^\x20-\x7e]/g, '') + ' - mm'; for (let i = 0; i < 80; i++) dv.setUint8(i, i < cab.length ? cab.charCodeAt(i) : 32);
   dv.setUint32(80, nt, true); let o = 84;
   for (const t of ts) for (let i = 0; i < t.pos.length; i += 9) {
     const a = t.pos.slice(i, i + 3), b = t.pos.slice(i + 3, i + 6), c = t.pos.slice(i + 6, i + 9);
@@ -3449,7 +3449,7 @@ function pdfDocumento(paginas) { // paginas: [{w, h (mm), C (contenido PDF)}]
     ids.push(add(`<< /Type /Page /Parent ${padre} 0 R /MediaBox [0 0 ${n(p.w * mm)} ${n(p.h * mm)}] /Contents ${c} 0 R /Resources << /Font << /F1 ${fR} 0 R /F2 ${fB} 0 R >>${xo.length ? ' /XObject << ' + xo.join(' ') + ' >>' : ''} >> >>`));
   }
   objs[padre - 1] = `<< /Type /Pages /Kids [${ids.map(i => i + ' 0 R').join(' ')}] /Count ${ids.length} >>`;
-  const cat = add(`<< /Type /Catalog /Pages ${padre} 0 R >>`), info = add(`<< /Title (${latin1PDF(G.nombre || 'Mueble')}) /Producer (Muebles por Nodos) >>`);
+  const cat = add(`<< /Type /Catalog /Pages ${padre} 0 R >>`), info = add(`<< /Title (${latin1PDF(G.nombre || 'Mueble')}) /Producer (Nodo-Muebles) >>`);
   let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; const xr = [];
   objs.forEach((o, i) => { xr.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
   const st = out.length; out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n'; xr.forEach(x => { out += String(x).padStart(10, '0') + ' 00000 n \n'; });
@@ -3610,7 +3610,7 @@ function textoSTEP() {
   const rep = E(`ADVANCED_BREP_SHAPE_REPRESENTATION(${str(nombre)},(${[ejes].concat(solidos).join(',')}),${ctx})`);
   E(`SHAPE_DEFINITION_REPRESENTATION(${pds},${rep})`);
   const fecha = new Date().toISOString().slice(0, 19);
-  return ['ISO-10303-21;', 'HEADER;', `FILE_DESCRIPTION(('Muebles por Nodos'),'2;1');`, `FILE_NAME(${str(nombre + '.step')},'${fecha}',(''),(''),'Muebles por Nodos ${VERSION}','Muebles por Nodos','');`,
+  return ['ISO-10303-21;', 'HEADER;', `FILE_DESCRIPTION(('Nodo-Muebles'),'2;1');`, `FILE_NAME(${str(nombre + '.step')},'${fecha}',(''),(''),'Nodo-Muebles ${VERSION}','Nodo-Muebles','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));", 'ENDSEC;', 'DATA;', ...L, 'ENDSEC;', 'END-ISO-10303-21;'].join('\n') + '\n';
 }
 
@@ -3668,7 +3668,7 @@ function paqueteMueblecad() {
   const porAbre = new Map(); for (const p of MODELO) if (p.abre && p.abre.t === 'g') { const k = JSON.stringify(p.abre); if (!porAbre.has(k)) porAbre.set(k, []); porAbre.get(k).push(p); }
   for (const L of porAbre.values()) { const a = L[0].abre, b = cajaDe(L); aperturas.push({ tipo: a.a[1] ? (a.ang < 0 ? 'izq' : 'der') : (a.ang < 0 ? 'arriba' : 'abajo'), x0: mm(b.x0), y0: mm(b.y0), x1: mm(b.x1), y1: mm(b.y1) }); }
   const compras = despiece().herrajes.map(h => ({ n: h.nombre + (h.medidas ? ' ' + h.medidas : ''), cant: h.n }));
-  return { tipo: 'boceto-mueble', v: 3, proyecto: 'mn-' + (G.nombre || 'mueble'), uniones: 'clavijas', app: 'Muebles por Nodos', versionPrograma: VERSION, nombre: G.nombre || 'mueble', vistas, piezas, aperturas, fuera, compras };
+  return { tipo: 'boceto-mueble', v: 3, proyecto: 'mn-' + (G.nombre || 'mueble'), uniones: 'clavijas', app: 'Nodo-Muebles', versionPrograma: VERSION, nombre: G.nombre || 'mueble', vistas, piezas, aperturas, fuera, compras };
 }
 
 /* ===== 07c_etiquetas.js ===== */

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manual — Muebles por Nodos</title>
+<title>Manual — Nodo-Muebles</title>
 <style>
 :root{--t:#1f2329;--s:#5d6672;--a:#1f6fd1;--b:#d9dde3;--f:#f6f7f9}
 *{box-sizing:border-box}
@@ -46,7 +46,7 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 <body><div class="pag">
 
 <header class="port">
-  <h1>Muebles por Nodos</h1>
+  <h1>Nodo-Muebles</h1>
   <p>Manual de uso · versión 0.14 (de prueba) · Diseño paramétrico de muebles con nodos, al estilo de Grasshopper: 3D, plano, despiece y archivos para CAD, CNC e impresión 3D · Por Eloi A.A.</p>
 </header>
 
@@ -74,12 +74,12 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
 </div>
 
 <h2 id="que">1. Qué es</h2>
-<p><b>Muebles por Nodos</b> sirve para diseñar muebles y sacar su modelo 3D, su plano acotado y su despiece. No se dibujan las piezas una a una: el mueble se <b>describe</b> con componentes (nodos) unidos por cables, como en <b>Grasshopper</b> para Rhino. Un nodo «Caja» hace el cuerpo del mueble, un nodo «Baldas» reparte baldas en el hueco que le da la caja, otro pone puertas, otro cajones…</p>
+<p><b>Nodo-Muebles</b> sirve para diseñar muebles y sacar su modelo 3D, su plano acotado y su despiece. No se dibujan las piezas una a una: el mueble se <b>describe</b> con componentes (nodos) unidos por cables, como en <b>Grasshopper</b> para Rhino. Un nodo «Caja» hace el cuerpo del mueble, un nodo «Baldas» reparte baldas en el hueco que le da la caja, otro pone puertas, otro cajones…</p>
 <p>Como todo está conectado, el diseño es <b>paramétrico</b>: si cambias el ancho, el número de baldas o el grosor del tablero, se recalculan al momento todas las piezas, el plano, las cotas y el despiece. Es una forma distinta de pensar el mueble: primero cómo se construye (la caja, los huecos, lo que va en cada hueco) y luego las medidas.</p>
 <div class="caja">Trabaja con muebles de tipo <b>caja</b> (estanterías, aparadores, cómodas, mesitas, módulos de cocina, librerías…) y de <b>bastidor</b> (mesas y sillas). Las piezas son tableros y listones rectos, que pueden ir inclinados (patas abiertas, respaldos), además de patas y tiradores.</div>
 
 <h2 id="abrir">2. Abrir el programa</h2>
-<p>Abre <code>Muebles_Nodos.html</code> con doble clic (Chrome, Edge o Firefox). Funciona sin internet. La carpeta <code>assets</code> tiene que estar al lado del archivo HTML: dentro van el motor 3D, las texturas de madera escaneada y los ejemplos.</p>
+<p>Abre <code>Nodo_Muebles.html</code> con doble clic (Chrome, Edge o Firefox). Funciona sin internet. La carpeta <code>assets</code> tiene que estar al lado del archivo HTML: dentro van el motor 3D, las texturas de madera escaneada y los ejemplos.</p>
 <p>La primera vez se abre el ejemplo de la estantería. Después, el programa recuerda el último diseño (se guarda solo en el navegador) — pero para no perderlo, guárdalo en un archivo con <b>💾 Guardar</b>.</p>
 
 <h2 id="pantalla">3. La pantalla</h2>
@@ -360,6 +360,6 @@ footer{margin-top:18px;border-top:1px solid var(--b);padding-top:10px;color:var(
   <li>El render fotorrealista necesita una tarjeta gráfica con WebGL 2.</li>
 </ul>
 
-<footer>Muebles por Nodos · versión 0.14 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
+<footer>Nodo-Muebles · versión 0.14 de prueba · Por Eloi A.A. Motor 3D: three.js (MIT); render: three-gpu-pathtracer (MIT); maderas escaneadas: Poly Haven (CC0).</footer>
 </div></body>
 </html>

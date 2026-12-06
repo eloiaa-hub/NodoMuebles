@@ -4,7 +4,7 @@ const RAIZ = path.resolve(__dirname, '..'), DEST = path.join(RAIZ, 'assets/ejemp
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1500, height: 900 } });
   await p.addInitScript(() => { try { localStorage.clear(); } catch (e) { } });
-  await p.goto('file://' + path.join(RAIZ, 'Muebles_Nodos.html')); await p.waitForFunction(() => window.__app);
+  await p.goto('file://' + path.join(RAIZ, 'Nodo_Muebles.html')); await p.waitForFunction(() => window.__app);
   await p.addStyleTag({ content: '.botones3d,.pie3d,#etiquetas3d{display:none!important}' });
   await p.evaluate(() => { const c = document.querySelector('#cCotas3d'); c.checked = false; c.dispatchEvent(new Event('change')); });
   await p.evaluate(() => { document.querySelector('#area').style.gridTemplateColumns = '30% 6px minmax(0,1fr)'; });

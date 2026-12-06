@@ -1,11 +1,11 @@
-MUEBLES POR NODOS (versión 0.14, de prueba) · Por Eloi A.A.
-=========================================================
+NODO-MUEBLES (versión 0.14, de prueba) · Por Eloi A.A.
+==================================================
 
 Diseño paramétrico de muebles (de caja y de bastidor) con nodos, al estilo de Grasshopper:
 componentes (caja, baldas, divisiones, puertas, cajones, base, encimera...) unidos
 por cables. Al cambiar un valor se recalculan el 3D, el plano y el despiece.
 
-Abrir: doble clic en Muebles_Nodos.html (Chrome, Edge o Firefox). Funciona sin
+Abrir: doble clic en Nodo_Muebles.html (Chrome, Edge o Firefox). Funciona sin
 internet; la carpeta «assets» tiene que estar al lado.
 
 Manual: ayuda/manual.html y ayuda/manual.pdf

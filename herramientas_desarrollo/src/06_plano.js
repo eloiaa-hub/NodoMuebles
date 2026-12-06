@@ -266,7 +266,7 @@ function marcoYCajetin(ents, esc, piezas, HJ) {
   Tx('NÚMERO DE PIEZAS', cx0 + 2, 10 + 13, 2); Tx(String(piezas.length) + ' (despiece y piezas en las hojas siguientes)', cx0 + 3, 10 + 5, 3);
   Tx('FECHA', cx0 + 112, 10 + 13, 2); Tx(new Date().toLocaleDateString('es-ES'), cx0 + 113, 10 + 5, 3);
   Tx('UNIDADES', cx0 + 147, 10 + 13, 2); Tx('mm', cx0 + 148, 10 + 5, 3);
-  Tx('Muebles por Nodos', cx0 + 147, cy1 - 4.5, 2); Tx('Proyección europea', cx0 + 147, cy1 - 10, 2.2);
+  Tx('Nodo-Muebles', cx0 + 147, cy1 - 4.5, 2); Tx('Proyección europea', cx0 + 147, cy1 - 10, 2.2);
   // símbolo de la proyección europea (dos círculos y el tronco de cono)
   const sx = cx0 + 160, sy = cy1 - 14.5;
   L(sx - 9, sy + 2, sx - 1, sy + 1); L(sx - 9, sy - 2, sx - 1, sy - 1); L(sx - 9, sy + 2, sx - 9, sy - 2); L(sx - 1, sy + 1, sx - 1, sy - 1);

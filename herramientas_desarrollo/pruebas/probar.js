@@ -1,7 +1,7 @@
-// Pruebas de Muebles por Nodos: NODE_PATH=$(npm root -g) node herramientas_desarrollo/pruebas/probar.js [filtro]
+// Pruebas de Nodo-Muebles: NODE_PATH=$(npm root -g) node herramientas_desarrollo/pruebas/probar.js [filtro]
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), os = require('os'), { execSync } = require('child_process');
-const RAIZ = path.resolve(__dirname, '../..'), URL_ = 'file://' + path.join(RAIZ, 'Muebles_Nodos.html');
+const RAIZ = path.resolve(__dirname, '../..'), URL_ = 'file://' + path.join(RAIZ, 'Nodo_Muebles.html');
 const pruebas = [], prueba = (n, f) => pruebas.push({ n, f }), cierto = (c, m) => { if (!c) throw new Error(m); };
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'mnodos-'));
 

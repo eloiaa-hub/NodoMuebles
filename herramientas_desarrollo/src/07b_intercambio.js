@@ -68,7 +68,7 @@ function textoSTEP() {
   const rep = E(`ADVANCED_BREP_SHAPE_REPRESENTATION(${str(nombre)},(${[ejes].concat(solidos).join(',')}),${ctx})`);
   E(`SHAPE_DEFINITION_REPRESENTATION(${pds},${rep})`);
   const fecha = new Date().toISOString().slice(0, 19);
-  return ['ISO-10303-21;', 'HEADER;', `FILE_DESCRIPTION(('Muebles por Nodos'),'2;1');`, `FILE_NAME(${str(nombre + '.step')},'${fecha}',(''),(''),'Muebles por Nodos ${VERSION}','Muebles por Nodos','');`,
+  return ['ISO-10303-21;', 'HEADER;', `FILE_DESCRIPTION(('Nodo-Muebles'),'2;1');`, `FILE_NAME(${str(nombre + '.step')},'${fecha}',(''),(''),'Nodo-Muebles ${VERSION}','Nodo-Muebles','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));", 'ENDSEC;', 'DATA;', ...L, 'ENDSEC;', 'END-ISO-10303-21;'].join('\n') + '\n';
 }
 
@@ -126,5 +126,5 @@ function paqueteMueblecad() {
   const porAbre = new Map(); for (const p of MODELO) if (p.abre && p.abre.t === 'g') { const k = JSON.stringify(p.abre); if (!porAbre.has(k)) porAbre.set(k, []); porAbre.get(k).push(p); }
   for (const L of porAbre.values()) { const a = L[0].abre, b = cajaDe(L); aperturas.push({ tipo: a.a[1] ? (a.ang < 0 ? 'izq' : 'der') : (a.ang < 0 ? 'arriba' : 'abajo'), x0: mm(b.x0), y0: mm(b.y0), x1: mm(b.x1), y1: mm(b.y1) }); }
   const compras = despiece().herrajes.map(h => ({ n: h.nombre + (h.medidas ? ' ' + h.medidas : ''), cant: h.n }));
-  return { tipo: 'boceto-mueble', v: 3, proyecto: 'mn-' + (G.nombre || 'mueble'), uniones: 'clavijas', app: 'Muebles por Nodos', versionPrograma: VERSION, nombre: G.nombre || 'mueble', vistas, piezas, aperturas, fuera, compras };
+  return { tipo: 'boceto-mueble', v: 3, proyecto: 'mn-' + (G.nombre || 'mueble'), uniones: 'clavijas', app: 'Nodo-Muebles', versionPrograma: VERSION, nombre: G.nombre || 'mueble', vistas, piezas, aperturas, fuera, compras };
 }

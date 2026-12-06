@@ -1,6 +1,6 @@
 // Capturas del manual: NODE_PATH=$(npm root -g) node herramientas_desarrollo/capturas.js  (necesita python3 con Pillow)
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), { execSync } = require('child_process');
-const RAIZ = path.resolve(__dirname, '..'), IMG = path.join(RAIZ, 'ayuda/img'), URL_ = 'file://' + path.join(RAIZ, 'Muebles_Nodos.html');
+const RAIZ = path.resolve(__dirname, '..'), IMG = path.join(RAIZ, 'ayuda/img'), URL_ = 'file://' + path.join(RAIZ, 'Nodo_Muebles.html');
 const py = (codigo, ...args) => execSync(`python3 -c "${codigo.replace(/"/g, '\\"')}" ${args.map(a => `"${a}"`).join(' ')}`);
 (async () => {
   fs.mkdirSync(IMG, { recursive: true });
